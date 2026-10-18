@@ -251,6 +251,28 @@ class JsonBoundaryValidationTests(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_class_index_term_status_is_checked(self) -> None:
+        term = {"year": "2026", "term": "U000200002U000300001", "label": "2026 2학기",
+                "count": 0, "file": "2026_U000200002U000300001.json"}
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+            try:
+                page = browser.new_page()
+                page.goto(self.base_url + "/index.html", wait_until="domcontentloaded")
+                page.wait_for_function("() => typeof _validateClassIndex === 'function'")
+                results = page.evaluate(
+                    """term => [undefined, 'past', 'current', 'upcoming', 'finished', 1].map(status => {
+                      try { _validateClassIndex({terms: [{...term, status}]}); return 'ok'; }
+                      catch (error) { return error.message; }
+                    })""",
+                    term,
+                )
+            finally:
+                browser.close()
+        self.assertEqual(results[:4], ["ok"] * 4)
+        for message in results[4:]:
+            self.assertIn("terms[0].status must be past, current or upcoming", message)
+
     def test_all_checked_in_graduation_payloads_pass_boundary_validation(self) -> None:
         payloads = []
         for path in (WEB_ROOT / "data" / "grad_req").glob("*.json"):

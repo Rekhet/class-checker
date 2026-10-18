@@ -223,6 +223,8 @@ function _validateClassIndex(raw, source = "class index") {
       `terms[${i}].file is not a safe JSON filename`);
     _assertJson(t.trend == null || _safeJsonFile(t.trend), source,
       `terms[${i}].trend is not a safe JSON filename`);
+    _assertJson(t.status == null || ["past", "current", "upcoming"].includes(t.status), source,
+      `terms[${i}].status must be past, current or upcoming`);
   });
   for (const key of ["departments", "classifications", "grades", "gradings"])
     _assertJson(raw[key] == null || _validStringArray(raw[key]), source,

@@ -29,13 +29,18 @@ GOLDEN = Path(__file__).resolve().parent / "golden" / "grad_audit.json"
 
 AUDIT_ALL = """
 async () => {
-  // Transcripts come from the newest year's catalog so they do not depend on
-  // which past terms happen to be exported.
+  // Transcripts come from the newest year whose terms are all past: its
+  // catalog no longer changes, so only code changes move the snapshot. The
+  // base year moves once a year; regenerate the snapshot then.
   const idx = await _loadGradIndex();
   const areaCodes = await _loadAreaCodes();
   const codeEquiv = await _loadCodeEquiv();
   const di = await dataIndex();
-  const year = di.terms.map((t) => t.year).sort().reverse()[0];
+  const years = [...new Set(di.terms.map((t) => t.year))];
+  const year = years.filter((y) => di.terms.every((t) => t.year !== y || t.status === "past"))
+    .sort().reverse()[0];
+  if (!year) throw new Error("no year with every term past in data/classes/index.json"
+    + " (export it with YEAR/SEM set)");
   const catalog = (await Promise.all(di.terms.filter((t) => t.year === year)
     .map((t) => termRows(t.year, t.term)))).flat();
   const byCode = new Map();
