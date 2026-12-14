@@ -74,6 +74,12 @@ class RoomsDataTests(unittest.TestCase):
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(self.base, wait_until="domcontentloaded")
                 page.wait_for_function("() => typeof normRoom === 'function'", timeout=20000)
+                # The finder defaults to the site's semester (config.js), which moves
+                # every term; pin the term the expectations are computed from.
+                page.wait_for_function(
+                    "(v) => [...(document.querySelector('#roomTerm')?.options || [])]"
+                    ".some((o) => o.value === v)", arg=f"{YEAR}|{TERM}", timeout=20000)
+                page.select_option("#roomTerm", f"{YEAR}|{TERM}")
                 steps(page)
             finally:
                 browser.close()

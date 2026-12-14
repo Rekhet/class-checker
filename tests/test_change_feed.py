@@ -16,6 +16,17 @@ YEAR, TERM = "2026", "U000200002U000300001"
 LIVE = TREND_DIR / f"trend_{YEAR}_{TERM}.json"
 
 
+def open_term(page) -> None:
+    """Show the trend page for YEAR/TERM. The page opens on the site's default
+    semester (config.js), which moves every term."""
+    page.wait_for_function(
+        "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
+    page.select_option("#trendTerm", f"{YEAR}|{TERM}")
+    page.wait_for_function(
+        "([y, t]) => !!_trend.live && _trend.year === y && _trend.term === t",
+        arg=[YEAR, TERM], timeout=20000)
+
+
 def _decode(enc, n):
     if enc is None or isinstance(enc, int):
         return [enc] * n
@@ -123,8 +134,7 @@ class ChangeFeedTests(unittest.TestCase):
                 page = browser.new_page()
                 page.on("pageerror", lambda e: errors.append(str(e)))
                 page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
+                open_term(page)
                 fn(page)
             finally:
                 browser.close()
@@ -220,10 +230,9 @@ class FeedRetryTests(unittest.TestCase):
                         route.abort("failed")          # the first attempt drops
                     else:
                         route.continue_()
-                page.route("**/data/trend/*_w0*.json", flaky)
+                page.route(f"**/data/trend/trend_{YEAR}_{TERM}_w0*.json", flaky)
                 page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
+                open_term(page)
                 passes = page.evaluate("async () => (await feedData(0)).t.length")
             finally:
                 browser.close()
