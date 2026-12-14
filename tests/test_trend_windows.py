@@ -1,18 +1,13 @@
 from __future__ import annotations
 
 from datetime import datetime
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
-import threading
 import unittest
 from zoneinfo import ZoneInfo
 
-from playwright.sync_api import sync_playwright
+from _harness import WEB_ROOT, WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 INDEX = WEB_ROOT / "data" / "classes" / "index.json"
 TERM = "2026|U000200002U000300001"
 
@@ -23,14 +18,12 @@ def _day_label(epoch: int) -> str:
     return f"{d.month}/{d.day}"
 
 
-class TrendWindowNavTests(unittest.TestCase):
+class TrendWindowNavTests(WebTestCase):
+    PAGE_HASH = "#trend"
+
     @classmethod
     def setUpClass(cls) -> None:
-        handler = partial(SimpleHTTPRequestHandler, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-        cls.base_url = f"http://127.0.0.1:{cls.server.server_port}"
+        super().setUpClass()
         entry = next(t for t in json.loads(INDEX.read_text())["terms"]
                      if f"{t['year']}|{t['term']}" == TERM)
         cls.archives = entry["trendArchives"]
@@ -39,32 +32,16 @@ class TrendWindowNavTests(unittest.TestCase):
         prev = live.with_name(live.stem + f"_w{cls.archives - 1:03d}.json")
         cls.prev = json.loads(prev.read_text())
 
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
     def _open_trend(self, page):
-        page.goto(self.base_url + "/index.html#trend",
-                  wait_until="domcontentloaded")
+        page.goto(self.base, wait_until="domcontentloaded")
         page.select_option("#trendTerm", TERM)
         page.wait_for_function(
             "() => !document.querySelector('#trendClass').disabled",
             timeout=15000,
         )
 
-    def _run(self, fn) -> None:
-        page_errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page(timezone_id="America/New_York")
-                page.on("pageerror", lambda error: page_errors.append(str(error)))
-                fn(page)
-            finally:
-                browser.close()
-        self.assertEqual(page_errors, [], f"page errors: {page_errors}")
+    def _run_ny(self, fn) -> None:
+        self._run(fn, timezone_id="America/New_York")
 
     def test_window_nav_visible_with_archives(self) -> None:
         def steps(page):
@@ -76,7 +53,7 @@ class TrendWindowNavTests(unittest.TestCase):
             self.assertFalse(page.is_disabled("#trendPrev"))
             self.assertTrue(page.is_disabled("#trendNext"))  # already at live
 
-        self._run(steps)
+        self._run_ny(steps)
 
     def test_prev_loads_the_window_just_before_live_without_overlap(self) -> None:
         # the live file starts where the previous page ends
@@ -98,7 +75,7 @@ class TrendWindowNavTests(unittest.TestCase):
                 timeout=20000,
             )
 
-        self._run(steps)
+        self._run_ny(steps)
 
     def test_window_cache_stays_bounded(self) -> None:
         def steps(page):
@@ -114,7 +91,7 @@ class TrendWindowNavTests(unittest.TestCase):
             size = page.evaluate("() => _trend.winCache.size")
             self.assertLessEqual(size, 4)
 
-        self._run(steps)
+        self._run_ny(steps)
 
 
 if __name__ == "__main__":

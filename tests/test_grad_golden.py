@@ -13,18 +13,14 @@ and the diff of tests/golden/grad_audit.json is the review.
 """
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from _harness import WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = Path(__file__).resolve().parent / "golden" / "grad_audit.json"
 
 AUDIT_ALL = """
@@ -109,38 +105,14 @@ async () => {
 """
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-class GraduationAuditGoldenTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#grad"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
+class GraduationAuditGoldenTests(WebTestCase):
+    PAGE_HASH = "#grad"
 
     def _audit(self) -> dict:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(self.base, wait_until="networkidle")
-                page.wait_for_function("() => typeof _gradAuditBlock === 'function'")
-                result = page.evaluate(AUDIT_ALL)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
-        return result
+        def steps(page):
+            page.wait_for_function("() => typeof _gradAuditBlock === 'function'")
+            return page.evaluate(AUDIT_ALL)
+        return self._run(steps, goto=self.base, wait_until="networkidle")
 
     def test_audit_matches_the_golden_snapshot(self) -> None:
         result = self._audit()
