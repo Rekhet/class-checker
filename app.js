@@ -36,7 +36,7 @@ const MAX_SHEETS = Math.max(1, window.MAX_SHEETS || 1000);           // hard cap
 let meta = { active: 0, ids: [], names: {}, counts: {}, nextId: 1, seen: {}, cur: null, sems: {} };
 const liveSheets = new Map();   // id -> classes[]; insertion order = LRU (oldest first)
 let _quotaWarned = false;       // declared before initSheets() runs (it writes to storage)
-let _metaRaf = 0;               // pending rAF id for the coalesced meta write
+const _saveMeta = _rafCoalesce(_saveMetaNow);
 let timetable = initSheets();   // active sheet's classes (=== liveSheets.get(activeId()))
 let wishlist = _loadWishlist(); // bookmarked classes (not on any sheet), persisted
 const _undo = {}, _redo = {};   // per-sheet edit history (in-memory, sheet id -> [snapshots])
@@ -74,6 +74,48 @@ async function api(path, opts) {
   if (!r.ok && r.status !== 409) throw new Error(`${r.status}`);
   return r.json();
 }
+function _rafCoalesce(fn) {
+  let id = 0;
+  const run = () => { id = 0; fn(); };
+  const schedule = () => { if (!id) id = requestAnimationFrame(run); };
+  schedule.flush = () => { if (id) { cancelAnimationFrame(id); run(); } };
+  return schedule;
+}
+function _loadScript(src, isReady, errMsg, { async: isAsync = false, defer = false } = {}) {
+  return new Promise((res, rej) => {
+    if (isReady()) return res(isReady());
+    const s = document.createElement("script");
+    s.src = src;
+    if (isAsync) s.async = true;
+    if (defer) s.defer = true;
+    s.onload = () => res(isReady());
+    s.onerror = () => rej(new Error(errMsg));
+    document.head.appendChild(s);
+  });
+}
+const _jsonCache = new Map();
+async function _fetchJson(url, validate, { label = url, fetchOpts, source } = {}) {
+  const r = await fetch(url, fetchOpts);
+  if (!r.ok) throw new Error(`${label} HTTP ${r.status}`);
+  const raw = await r.json();
+  return validate ? validate(raw, source) : raw;
+}
+async function _cachedJson(key, url, validate, { label = key, fetchOpts, source, fallback, log = "warn", formatError } = {}) {
+  if (_jsonCache.has(key)) return _jsonCache.get(key);
+  let val;
+  try {
+    val = await _fetchJson(url, validate, { label, fetchOpts, source });
+  } catch (e) {
+    console[log](formatError ? formatError(e) : `${source || label} rejected: ${e.message}`);
+    val = typeof fallback === "function" ? fallback() : fallback;
+  }
+  _jsonCache.set(key, val);
+  return val;
+}
+function shortTermLabel(term, { fallback = true } = {}) {
+  const lbl = SEMESTER_LABEL[term] || (fallback ? (term || "") : "");
+  return lbl.split(" ")[0];
+}
 
 // ---------- JSON boundary validation ----------
 // Static JSON is the application's data API. Keep validation local and dependency-free:
@@ -82,8 +124,11 @@ async function api(path, opts) {
 // payload-size or array-length limits here; published data may grow normally.
 function _isRecord(v) { return v !== null && typeof v === "object" && !Array.isArray(v); }
 function _isString(v) { return typeof v === "string"; }
+function _isBool(v) { return typeof v === "boolean"; }
 function _isFiniteNumber(v) { return typeof v === "number" && Number.isFinite(v); }
 function _isInteger(v) { return Number.isInteger(v); }
+function _isNonNegInt(v) { return _isInteger(v) && v >= 0; }
+function _isNonNegNum(v) { return _isFiniteNumber(v) && v >= 0; }
 function _isNullable(v, predicate) { return v == null || predicate(v); }
 function _safeJsonFile(v) {
   return _isString(v) && /^[A-Za-z0-9][A-Za-z0-9._-]*\.json$/.test(v) && !v.includes("..");
@@ -112,9 +157,9 @@ function _validateCourseRules(v, source = "course rules") {
 function _validateRequiredGroup(v, source = "required group") {
   if (!_isRecord(v)) return `${source} must be an object`;
   if (!_isNullable(v.label, _isString)) return `${source}.label must be a string`;
-  if (!_isNullable(v.min_courses, _isInteger) || (v.min_courses != null && v.min_courses < 0))
+  if (!_isNullable(v.min_courses, _isNonNegInt))
     return `${source}.min_courses must be a non-negative integer`;
-  if (!_isNullable(v.min_credits, _isFiniteNumber) || (v.min_credits != null && v.min_credits < 0))
+  if (!_isNullable(v.min_credits, _isNonNegNum))
     return `${source}.min_credits must be a non-negative number`;
   return _validateCourseRules(v.pool, `${source}.pool`);
 }
@@ -135,9 +180,9 @@ function _validateRequiredSpec(v, source = "required specification") {
   }
   if (!_isNullable(v.label, _isString)) return `${source}.label must be a string`;
   if (!_isNullable(v.note, _isString)) return `${source}.note must be a string`;
-  if (!_isNullable(v.min_courses, _isInteger) || (v.min_courses != null && v.min_courses < 0))
+  if (!_isNullable(v.min_courses, _isNonNegInt))
     return `${source}.min_courses must be a non-negative integer`;
-  if (!_isNullable(v.min_credits, _isFiniteNumber) || (v.min_credits != null && v.min_credits < 0))
+  if (!_isNullable(v.min_credits, _isNonNegNum))
     return `${source}.min_credits must be a non-negative number`;
   return null;
 }
@@ -145,9 +190,9 @@ function _validateSelectRequired(v, source = "select-required specification") {
   if (v == null) return null;
   if (!_isRecord(v)) return `${source} must be an object`;
   if (!_isNullable(v.label, _isString)) return `${source}.label must be a string`;
-  if (!_isNullable(v.min_slots, _isInteger) || (v.min_slots != null && v.min_slots < 0))
+  if (!_isNullable(v.min_slots, _isNonNegInt))
     return `${source}.min_slots must be a non-negative integer`;
-  if (!_isNullable(v.min_credits, _isFiniteNumber) || (v.min_credits != null && v.min_credits < 0))
+  if (!_isNullable(v.min_credits, _isNonNegNum))
     return `${source}.min_credits must be a non-negative number`;
   if (v.slots == null) return null;
   if (!Array.isArray(v.slots)) return `${source}.slots must be an array`;
@@ -171,7 +216,7 @@ function _validateExternalRecognition(v, source = "external recognition") {
   if (courses) return courses;
   for (const key of ["code_prefixes", "colleges", "depts"])
     if (!_optionalStringArray(v[key])) return `${source}.${key} must be an array of strings`;
-  if (!_isNullable(v.any_dept, (x) => typeof x === "boolean")) return `${source}.any_dept must be boolean`;
+  if (!_isNullable(v.any_dept, _isBool)) return `${source}.any_dept must be boolean`;
   if (!_isNullable(v.approval_max_credits, _isFiniteNumber))
     return `${source}.approval_max_credits must be a number`;
   if (!_isNullable(v.note, _isString)) return `${source}.note must be a string`;
@@ -191,8 +236,8 @@ function _validateTrack(v, source = "track") {
   for (const key of ["major_min_credits", "select_min", "required_credits", "recog_max",
     "recog_max_courses", "english_min_courses"])
     if (!_isNullable(v[key], _isFiniteNumber)) return `${source}.${key} must be a number`;
-  if (!_isNullable(v.general, (x) => typeof x === "boolean")) return `${source}.general must be boolean`;
-  if (!_isNullable(v.suri_sub, (x) => typeof x === "boolean")) return `${source}.suri_sub must be boolean`;
+  if (!_isNullable(v.general, _isBool)) return `${source}.general must be boolean`;
+  if (!_isNullable(v.suri_sub, _isBool)) return `${source}.suri_sub must be boolean`;
   const required = _validateRequiredSpec(v.required, `${source}.required`);
   if (required) return required;
   return _validateSelectRequired(v.select_required, `${source}.select_required`);
@@ -217,7 +262,7 @@ function _validateClassIndex(raw, source = "class index") {
     _assertJson(_isRecord(t), source, `terms[${i}] must be an object`);
     _assertJson(_isString(t.year) && _isString(t.term) && _isString(t.label), source,
       `terms[${i}] has invalid identity fields`);
-    _assertJson(_isInteger(t.count) && t.count >= 0, source,
+    _assertJson(_isNonNegInt(t.count), source,
       `terms[${i}].count must be a non-negative integer`);
     _assertJson(_safeJsonFile(t.file), source,
       `terms[${i}].file is not a safe JSON filename`);
@@ -238,18 +283,19 @@ function _validateClassIndex(raw, source = "class index") {
   };
 }
 
-function _validateSlot(slot, source = "slot") {
-  if (!_isRecord(slot)) return `${source} must be an object`;
-  if (!_isInteger(slot.class_id)) return `${source}.class_id must be an integer`;
-  if (!_isNullable(slot.day_index, _isInteger)) return `${source}.day_index must be an integer or null`;
-  if (!_isNullable(slot.period, _isInteger)) return `${source}.period must be an integer or null`;
-  if (!_isNullable(slot.start_time, _isString)) return `${source}.start_time must be a string or null`;
-  if (!_isNullable(slot.end_time, _isString)) return `${source}.end_time must be a string or null`;
-  return null;
+function _filterValid(raw, validateItem, source, unit) {
+  const out = [];
+  raw.forEach((item, i) => {
+    const error = validateItem(item, `${source}[${i}]`);
+    if (error) console.warn(`${error} — ${unit} skipped`);
+    else out.push(item);
+  });
+  return out;
 }
-function _validateStoredSlot(slot, source = "stored slot") {
+function _validateSlot(slot, source = "slot", { requireClassId = true } = {}) {
   if (!_isRecord(slot)) return `${source} must be an object`;
-  if (slot.class_id != null && !_isInteger(slot.class_id)) return `${source}.class_id must be an integer`;
+  if (requireClassId ? !_isInteger(slot.class_id) : !_isNullable(slot.class_id, _isInteger))
+    return `${source}.class_id must be an integer`;
   if (!_isNullable(slot.day_index, _isInteger)) return `${source}.day_index must be an integer or null`;
   if (!_isNullable(slot.period, _isInteger)) return `${source}.period must be an integer or null`;
   if (!_isNullable(slot.start_time, _isString)) return `${source}.start_time must be a string or null`;
@@ -278,13 +324,7 @@ function _validateClassRow(row, source = "class row") {
 }
 function _validateClassRows(raw, source = "class rows") {
   _assertJson(Array.isArray(raw), source, "expected an array");
-  const rows = [];
-  raw.forEach((row, i) => {
-    const error = _validateClassRow(row, `${source}[${i}]`);
-    if (error) console.warn(`${error} — row skipped`);
-    else rows.push(row);
-  });
-  return rows;
+  return _filterValid(raw, _validateClassRow, source, "row");
 }
 
 // Trend payload v2 (scraper/export_json.py): `t` = pass times (epoch seconds),
@@ -320,7 +360,7 @@ function _validateTrendData(raw, source = "trend data") {
   }
   _assertJson(raw.tz == null || _isString(raw.tz), source, "tz must be a string");
   _assertJson(raw.updated == null || _isString(raw.updated), source, "updated must be a string");
-  _assertJson(raw.closed == null || typeof raw.closed === "boolean", source, "closed must be boolean");
+  _assertJson(_isNullable(raw.closed, _isBool), source, "closed must be boolean");
   _assertJson(raw.closedAt == null || _isString(raw.closedAt), source, "closedAt must be a string");
   return raw;
 }
@@ -410,7 +450,8 @@ function _validateExploreData(raw, source = "explore index") {
 
 function _validateStoredEntry(c, source = "stored entry") {
   if (!_isRecord(c)) return `${source} must be an object`;
-  if (c.manual != null && typeof c.manual !== "boolean") return `${source}.manual must be boolean`;
+  for (const key of ["manual", "removed", "timeChanged"])
+    if (!_isNullable(c[key], _isBool)) return `${source}.${key} must be boolean`;
   for (const key of ["year", "term", "sbjt_cd", "lt_no"])
     if (!_isString(c[key])) return `${source}.${key} must be a string`;
   if (c.manual === true && !_isString(c.name))
@@ -418,26 +459,17 @@ function _validateStoredEntry(c, source = "stored entry") {
   for (const key of ["name", "professor"])
     if (!_isNullable(c[key], _isString)) return `${source}.${key} must be a string or null`;
   if (!_isNullable(c.credits, _isInteger)) return `${source}.credits must be an integer or null`;
-  for (const key of ["manual", "removed", "timeChanged"])
-    if (c[key] != null && typeof c[key] !== "boolean") return `${source}.${key} must be boolean`;
   if (c.slots != null) {
     if (!Array.isArray(c.slots)) return `${source}.slots must be an array`;
     for (let i = 0; i < c.slots.length; i++) {
-      const error = _validateStoredSlot(c.slots[i], `${source}.slots[${i}]`);
+      const error = _validateSlot(c.slots[i], `${source}.slots[${i}]`, { requireClassId: false });
       if (error) return error;
     }
   }
   return null;
 }
 function _validateStoredEntries(raw, source = "stored entries") {
-  if (!Array.isArray(raw)) return [];
-  const out = [];
-  raw.forEach((entry, i) => {
-    const error = _validateStoredEntry(entry, `${source}[${i}]`);
-    if (error) console.warn(`${error} — entry skipped`);
-    else out.push(entry);
-  });
-  return out;
+  return Array.isArray(raw) ? _filterValid(raw, _validateStoredEntry, source, "entry") : [];
 }
 function _validateSheetMeta(raw) {
   if (!_isRecord(raw) || !Array.isArray(raw.ids) || !raw.ids.every(_isInteger)) return null;
@@ -446,8 +478,8 @@ function _validateSheetMeta(raw) {
   if (raw.active != null && !_isInteger(raw.active)) return null;
   if (raw.nextId != null && !_isInteger(raw.nextId)) return null;
   if (raw.names && !Object.values(raw.names).every(_isString)) return null;
-  if (raw.counts && !Object.values(raw.counts).every((v) => _isInteger(v) && v >= 0)) return null;
-  if (raw.sems && !Object.values(raw.sems).every((v) => v == null || _isString(v))) return null;
+  if (raw.counts && !Object.values(raw.counts).every(_isNonNegInt)) return null;
+  if (raw.sems && !Object.values(raw.sems).every((v) => _isNullable(v, _isString))) return null;
   if (raw.seen && !Object.values(raw.seen).every(_isString)) return null;
   if (raw.cur != null && !_isString(raw.cur)) return null;
   return raw;
@@ -544,16 +576,16 @@ function _validateGyo(raw, source = "general-education rules") {
       `buckets[${i}] has invalid identity or minimum`);
     _assertJson(b.areas == null || _validStringArray(b.areas), source,
       `buckets[${i}].areas must be an array of strings`);
-    _assertJson(b.pick_min_areas == null || (_isInteger(b.pick_min_areas) && b.pick_min_areas >= 0), source,
+    _assertJson(_isNullable(b.pick_min_areas, _isNonNegInt), source,
       `buckets[${i}].pick_min_areas must be a non-negative integer`);
     if (b.area_min != null) {
       _assertJson(Array.isArray(b.area_min), source, `buckets[${i}].area_min must be an array`);
       b.area_min.forEach((a, j) => {
         _assertJson(_isRecord(a) && _validStringArray(a.areas) && _isFiniteNumber(a.min), source,
           `buckets[${i}].area_min[${j}] has invalid fields`);
-        _assertJson(a.label == null || _isString(a.label), source,
+        _assertJson(_isNullable(a.label, _isString), source,
           `buckets[${i}].area_min[${j}].label must be a string`);
-        _assertJson(a.ref == null || typeof a.ref === "boolean", source,
+        _assertJson(_isNullable(a.ref, _isBool), source,
           `buckets[${i}].area_min[${j}].ref must be boolean`);
       });
     }
@@ -563,8 +595,8 @@ function _validateGyo(raw, source = "general-education rules") {
   if (raw.required_one_of != null) {
     _assertJson(Array.isArray(raw.required_one_of), source, "required_one_of must be an array");
     raw.required_one_of.forEach((r, i) => {
-      _assertJson(_isRecord(r) && _isString(r.list) && _isInteger(r.min_courses)
-        && r.min_courses >= 0 && _isString(r.label), source,
+      _assertJson(_isRecord(r) && _isString(r.list) && _isNonNegInt(r.min_courses)
+        && _isString(r.label), source,
         `required_one_of[${i}] has invalid fields`);
       _assertJson(r.note == null || _isString(r.note), source,
         `required_one_of[${i}].note must be a string`);
@@ -605,14 +637,9 @@ let _dataIndex = null;
 const _termData = new Map();   // "year|term" -> [class rows]
 async function dataIndex() {
   if (!_dataIndex) {
-    try {
-      const r = await fetch("data/classes/index.json");
-      if (!r.ok) throw new Error(`class index HTTP ${r.status}`);
-      _dataIndex = _validateClassIndex(await r.json());
-    } catch (e) {
-      console.error(`class index rejected: ${e.message}`);
-      _dataIndex = _emptyClassIndex();
-    }
+    _dataIndex = await _cachedJson("classIndex", "data/classes/index.json", _validateClassIndex, {
+      label: "class index", fallback: _emptyClassIndex, log: "error",
+    });
   }
   return _dataIndex;
 }
@@ -790,7 +817,7 @@ function fmtSlotsExport(slots) {
 }
 function exportRow(c) {
   const q = c.quota, ret = c.quota_returning;
-  return [c.year || "", (SEMESTER_LABEL[c.term] || c.term || "").split(" ")[0],
+  return [c.year || "", shortTermLabel(c.term),
     c.name || "", c.professor || "", c.college || "", c.department || "",
     c.sbjt_cd || "", c.lt_no || "", c.credits ?? "", c.grade || "",
     (c.classification || []).join(" "), q ?? "", ret ?? "",
@@ -803,15 +830,13 @@ function rowsToCsv(classes) {
 }
 let _xlsxLib;
 function loadSheetJS() {
-  if (_xlsxLib) return _xlsxLib;
-  _xlsxLib = new Promise((res, rej) => {
-    if (window.XLSX) return res(window.XLSX);
-    const s = document.createElement("script");
-    s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
-    s.onload = () => res(window.XLSX);
-    s.onerror = () => rej(new Error("XLSX 라이브러리 로드 실패 (네트워크 확인)"));
-    document.head.appendChild(s);
-  });
+  if (!_xlsxLib) {
+    _xlsxLib = _loadScript(
+      "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+      () => window.XLSX,
+      "XLSX 라이브러리 로드 실패 (네트워크 확인)",
+    );
+  }
   return _xlsxLib;
 }
 async function rowsToXlsx(classes) {
@@ -868,8 +893,7 @@ function semLabel(key) {
   const [y, t] = String(key).split("|");
   const hit = (_dataIndex?.terms || []).find((x) => x.year === y && x.term === t);
   if (hit && hit.label) return hit.label;                 // "2026 2학기"
-  const s = (SEMESTER_LABEL[t] || t).split(" ")[0];       // "2학기"
-  return `${y} ${s}`;
+  return `${y} ${shortTermLabel(t)}`;
 }
 // backfill sems for pre-feature sheets + pick a default cur (runs after catalog loads)
 function migrateSemesters() {
@@ -1018,17 +1042,20 @@ function fillSelects() {
   DAYS.forEach((d, i) => md.append(el("option", { value: i }, `${d} ${DAY_EN[i]}`)));
 }
 
-async function loadTerms() {
-  const { terms } = await dataIndex();
-  const yearSel = $("#year"), termSel = $("#term");
-  [...new Set(terms.map((t) => t.year))].sort().reverse()
+function _fillYearTermSelects(yearSel, termSel, items) {
+  [...new Set(items.map((x) => x.year))].sort().reverse()
     .forEach((y) => yearSel.append(el("option", { value: y }, y)));
   const seen = new Set();
-  terms.forEach((t) => {
-    if (seen.has(t.term)) return;
-    seen.add(t.term);
-    termSel.append(el("option", { value: t.term }, SEMESTER_LABEL[t.term] || t.term));
+  items.forEach((x) => {
+    if (seen.has(x.term)) return;
+    seen.add(x.term);
+    termSel.append(el("option", { value: x.term }, SEMESTER_LABEL[x.term] || x.term));
   });
+}
+
+async function loadTerms() {
+  const { terms } = await dataIndex();
+  _fillYearTermSelects($("#year"), $("#term"), terms);
   applySearchDefaults();
   migrateSemesters();                       // backfill sems + default cur now that catalog is loaded
   const [cy, ct] = String(meta.cur || "").split("|");
@@ -1148,17 +1175,9 @@ async function loadTimeStats() {
     timeStats = _validateTimeStats(payload.stats || []);
     const ysel = $("#statYear"), tsel = $("#statTerm");
     const keepY = ysel.value, keepT = tsel.value;
-    ysel.replaceChildren(); tsel.replaceChildren();
-    ysel.append(el("option", { value: "" }, "전체 All"));
-    tsel.append(el("option", { value: "" }, "전체 All"));
-    [...new Set(timeStats.map((s) => s.year))].sort().reverse()
-      .forEach((y) => ysel.append(el("option", { value: y }, y)));
-    const seen = new Set();
-    timeStats.forEach((s) => {
-      if (seen.has(s.term)) return;
-      seen.add(s.term);
-      tsel.append(el("option", { value: s.term }, SEMESTER_LABEL[s.term] || s.term));
-    });
+    ysel.replaceChildren(el("option", { value: "" }, "전체 All"));
+    tsel.replaceChildren(el("option", { value: "" }, "전체 All"));
+    _fillYearTermSelects(ysel, tsel, timeStats);
     ysel.value = keepY; tsel.value = keepT;  // preserve selection across reloads
     ysel.onchange = tsel.onchange = renderTimeStat;
     renderTimeStat();
@@ -1274,7 +1293,7 @@ function renderResults(classes, append = false) {
   for (const c of classes) {
     const added = inTT.has(classKey(c));
     const times = slotSummary(c.slots);
-    const sem = `${c.year || ""} ${(SEMESTER_LABEL[c.term] || c.term || "").split(" ")[0]}`.trim();
+    const sem = `${c.year || ""} ${shortTermLabel(c.term)}`.trim();
     let seats = "";
     if (c.applied != null && c.quota != null) {
       seats = ` · 정원 ${c.applied}/${c.quota}`;
@@ -1344,10 +1363,15 @@ function slotSummary(slots) {
 // function declarations (hoisted) so the early `let timetable = initSheets()` can call them
 function activeId() { return meta.active >= 0 ? meta.ids[meta.active] : null; }
 function _sheetKey(id) { return SHEET_PREFIX + id; }
-function _readSheet(id) {
-  try { return _validateStoredEntries(JSON.parse(localStorage.getItem(_sheetKey(id))), `sheet ${id}`); }
+function _storeReadEntries(key, source) {
+  try { return _validateStoredEntries(JSON.parse(localStorage.getItem(key)), source); }
   catch { return []; }
 }
+function _storeWrite(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); _quotaWarned = false; }
+  catch (e) { _onQuota(e); }
+}
+function _readSheet(id) { return _storeReadEntries(_sheetKey(id), `sheet ${id}`); }
 function _onQuota(e) {                       // surface a full localStorage instead of silent data loss
   console.error("localStorage write failed (quota?)", e);
   if (!_quotaWarned) {
@@ -1355,20 +1379,12 @@ function _onQuota(e) {                       // surface a full localStorage inst
     alert("저장 공간이 가득 찼습니다. 새로 추가한 시간표가 저장되지 않을 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.");
   }
 }
-function _writeSheet(id, classes) {
-  try { localStorage.setItem(_sheetKey(id), JSON.stringify(classes)); _quotaWarned = false; }
-  catch (e) { _onQuota(e); }
-}
+function _writeSheet(id, classes) { _storeWrite(_sheetKey(id), classes); }
 // metadata write is rAF-coalesced: a bulk add/deleteSheet loop mutates `meta` many times
 // per frame but persists ONCE. Was O(n²) — re-serializing the whole growing meta on every
 // op. `meta` in memory is always authoritative; only the write to disk is deferred.
-function _saveMetaNow() {
-  _metaRaf = 0;
-  try { localStorage.setItem(META_KEY, JSON.stringify(meta)); _quotaWarned = false; }
-  catch (e) { _onQuota(e); }
-}
-function _saveMeta() { if (!_metaRaf) _metaRaf = requestAnimationFrame(_saveMetaNow); }
-function flushMeta() { if (_metaRaf) { cancelAnimationFrame(_metaRaf); _saveMetaNow(); } }
+function _saveMetaNow() { _storeWrite(META_KEY, meta); }
+function flushMeta() { _saveMeta.flush(); }
 // LRU: bring a sheet's classes into memory (most-recent), flushing+dropping the
 // least-recently-used ones beyond MAX_LIVE_SHEETS (never the active sheet).
 function _loadSheet(id) {
@@ -1499,11 +1515,7 @@ function renameSheet(i) {
 }
 // rAF-coalesced: many mutations in one frame (e.g. a bulk addSheet loop) collapse
 // into ONE rebuild instead of O(n²) rebuilds.
-let _sheetsRaf = 0;
-function renderSheets() {
-  if (_sheetsRaf) return;
-  _sheetsRaf = requestAnimationFrame(() => { _sheetsRaf = 0; renderSheetsNow(); });
-}
+const renderSheets = _rafCoalesce(renderSheetsNow);
 function _buildTab(id, i) {               // one tab node (metadata-only)
   const tab = el("div", {
     className: "tt-sheet" + (i === meta.active ? " active" : ""),
@@ -1591,6 +1603,11 @@ function updateHero() {
   if ($("#activeSub")) $("#activeSub").textContent = n ? `${n}개 강좌` : "비어 있음";
 }
 
+function _commitTT() {
+  saveTT(); renderSheets(); renderTT(); refreshCardStates();
+  if (detailClass) renderDetail();
+}
+
 function addToTT(c) {
   if (meta.active < 0) addSheet();          // empty group: create "시간표 1" under the current semester
   if (timetable.some((x) => classKey(x) === classKey(c))) return;
@@ -1602,13 +1619,8 @@ function addToTT(c) {
   if (sheetSem && semKey(c) !== sheetSem &&
       !confirm(`이 강좌는 ${semLabel(sheetSem)} 강좌가 아닙니다. 추가할까요?`)) return;
   pushUndo();
-  timetable.push({
-    year: c.year, term: c.term, name: c.name, sbjt_cd: c.sbjt_cd, lt_no: c.lt_no,
-    professor: c.professor, credits: c.credits, slots: c.slots || [],
-    manual: c.manual || undefined,
-  });
-  saveTT(); renderSheets(); renderTT(); refreshCardStates();
-  if (detailClass) renderDetail();
+  timetable.push(entryFrom(c));
+  _commitTT();
 }
 
 // a manual entry isn't in the catalog; give it a unique key and the manual flag
@@ -1635,41 +1647,29 @@ function addManual(e) {
 function removeFromTT(c) {
   pushUndo();
   timetable = timetable.filter((x) => classKey(x) !== classKey(c));
-  saveTT(); renderSheets(); renderTT(); refreshCardStates();
-  if (detailClass) renderDetail();
+  _commitTT();
 }
 function clearTT() {
   if (!timetable.length) return;
   if (!confirm("이 시간표를 비울까요?")) return;
   pushUndo();
-  timetable = []; saveTT(); renderSheets(); renderTT(); refreshCardStates();
-  if (detailClass) renderDetail();
+  timetable = [];
+  _commitTT();
 }
-let _cardsRaf = 0;
-function refreshCardStates() {               // rAF-coalesced (mirror renderSheets)
-  if (_cardsRaf) return;
-  _cardsRaf = requestAnimationFrame(() => { _cardsRaf = 0; refreshCardStatesNow(); });
-}
+const refreshCardStates = _rafCoalesce(refreshCardStatesNow);
 function refreshCardStatesNow() {
   if (lastResults.length) renderResults(lastResults);
   renderWishlist();
 }
 
 // ---------- wishlist (bookmarked courses, separate from any sheet) ----------
-function _loadWishlist() {
-  try { return _validateStoredEntries(JSON.parse(localStorage.getItem(WISHLIST_KEY)), "wishlist"); }
-  catch { return []; }
-}
-function saveWishlist() {
-  try { localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist)); _quotaWarned = false; }
-  catch (e) { _onQuota(e); }
-}
+function _loadWishlist() { return _storeReadEntries(WISHLIST_KEY, "wishlist"); }
+function saveWishlist() { _storeWrite(WISHLIST_KEY, wishlist); }
 function inWish(c) { const k = classKey(c); return wishlist.some((x) => classKey(x) === k); }
 function toggleWish(c) {
   const k = classKey(c);
   if (inWish(c)) wishlist = wishlist.filter((x) => classKey(x) !== k);
-  else wishlist.push({ year: c.year, term: c.term, name: c.name, sbjt_cd: c.sbjt_cd, lt_no: c.lt_no,
-    professor: c.professor, credits: c.credits, slots: c.slots || [], manual: c.manual || undefined });
+  else wishlist.push(entryFrom(c));
   saveWishlist(); renderWishlist(); refreshCardStates();
 }
 function renderWishlist() {
@@ -1719,22 +1719,17 @@ function _applySnapshot(json) {
   if (!Array.isArray(parsed)) { console.warn("undo snapshot is not an array — ignored"); return; }
   timetable = _validateStoredEntries(parsed, "undo snapshot");
   liveSheets.set(activeId(), timetable);
-  saveTT(); renderSheets(); renderTT(); refreshCardStates();
-  if (detailClass) renderDetail();
+  _commitTT();
   updateUndoButtons();
 }
-function undo() {
-  const id = activeId(), st = _undo[id];
+function _stepHistory(from, to) {
+  const id = activeId(), st = from[id];
   if (!st || !st.length) return;
-  (_redo[id] || (_redo[id] = [])).push(_snapTT());
+  (to[id] || (to[id] = [])).push(_snapTT());
   _applySnapshot(st.pop());
 }
-function redo() {
-  const id = activeId(), st = _redo[id];
-  if (!st || !st.length) return;
-  (_undo[id] || (_undo[id] = [])).push(_snapTT());
-  _applySnapshot(st.pop());
-}
+function undo() { _stepHistory(_undo, _redo); }
+function redo() { _stepHistory(_redo, _undo); }
 function updateUndoButtons() {
   const id = activeId(), u = $("#undoBtn"), r = $("#redoBtn");
   if (u) u.disabled = !(_undo[id] && _undo[id].length);
@@ -1966,7 +1961,7 @@ function renderDetail() {
   const grid = el("div", { className: "d-grid" });
   const kv = (k, v) => grid.append(el("span", { className: "k" }, k),
     v && v.nodeType ? v : el("span", {}, String(v)));
-  kv("학기", `${c.year || ""} ${(SEMESTER_LABEL[c.term] || c.term || "").split(" ")[0]}`.trim() || "-");
+  kv("학기", `${c.year || ""} ${shortTermLabel(c.term)}`.trim() || "-");
   kv("학점", `${c.credits ?? "?"}학점`);
   kv("학년", gradeLabel(String(c.grade ?? "")) || "-");
   const cls = c.classification || [];
@@ -2036,11 +2031,7 @@ function renderDetail() {
   drawer.append(head, body, foot);
 }
 
-let _ttRaf = 0;
-function renderTT() {                         // rAF-coalesced (mirror renderSheets): bulk
-  if (_ttRaf) return;                         // sheet ops rebuild the grid ONCE per frame
-  _ttRaf = requestAnimationFrame(() => { _ttRaf = 0; renderTTNow(); });
-}
+const renderTT = _rafCoalesce(renderTTNow);
 // The proportional week grid (time gutter, hour/half-hour lines, packed class
 // blocks). Shared by the timetable and the room schedule; the caller decides
 // the meetings, the time range, and what else a block or column carries.
@@ -2251,8 +2242,35 @@ function packDay(ms) {
   return out;
 }
 
-// ---------- admin refresh ----------
-let pollTimer = null;
+// ---------- admin refresh & 인원 추이 collection ----------
+function _pollAdminTask({ statusKey, barSel, txtSel, btnSels, formatProgress, formatDone, onDone }) {
+  const timer = setInterval(async () => {
+    const s = await loadStatus();
+    if (!s) return;
+    const r = s[statusKey] || {};
+    const p = r.progress || {};
+    if (p.slot_total) {
+      $(barSel).style.width = Math.round((p.slot_index / p.slot_total) * 100) + "%";
+      $(txtSel).textContent = formatProgress(p);
+    } else if (p.phase) {
+      $(txtSel).textContent = `${p.phase}: ${p.label || p.term || ""}`;
+    }
+    if (!r.running) {
+      clearInterval(timer);
+      btnSels.forEach((sel) => { $(sel).disabled = false; });
+      $(barSel).style.width = "100%";
+      $(txtSel).textContent = r.error ? "실패: " + r.error : formatDone(r.result);
+      if (onDone) onDone(r);
+    }
+  }, 1500);
+  return timer;
+}
+const _refreshTaskCfg = {
+  statusKey: "refresh", barSel: "#barFill", txtSel: "#progressTxt", btnSels: ["#refreshBtn"],
+  formatProgress: (p) => `${p.label || p.term} · ${p.slot_index}/${p.slot_total} 셀 (${p.slot_label || ""}) · 강좌 ${p.classes_so_far ?? 0}`,
+  formatDone: (res) => `완료 · 강좌 ${res?.classes ?? "?"} · 시간셀 ${res?.slots ?? "?"}`,
+  onDone: (r) => { doSearch(); if (!r.error) { reconcileAll(); loadTimeStats(); } },
+};
 async function refreshDB() {
   const years = $("#years").value.split(",").map((s) => s.trim()).filter(Boolean);
   const termSel = $("#refreshTerm").value;
@@ -2267,37 +2285,8 @@ async function refreshDB() {
       body: JSON.stringify({ years, terms }),
     });
   } catch { /* 409 handled below by polling */ }
-  pollTimer = setInterval(pollRefresh, 1500);
+  _pollAdminTask(_refreshTaskCfg);
 }
-
-async function pollRefresh() {
-  const s = await loadStatus();
-  if (!s) return;
-  const r = s.refresh || {};
-  const p = r.progress || {};
-  if (p.slot_total) {
-    const pct = Math.round((p.slot_index / p.slot_total) * 100);
-    $("#barFill").style.width = pct + "%";
-    $("#progressTxt").textContent =
-      `${p.label || p.term} · ${p.slot_index}/${p.slot_total} 셀 ` +
-      `(${p.slot_label || ""}) · 강좌 ${p.classes_so_far ?? 0}`;
-  } else if (p.phase) {
-    $("#progressTxt").textContent = `${p.phase}: ${p.label || p.term || ""}`;
-  }
-  if (!r.running) {
-    clearInterval(pollTimer); pollTimer = null;
-    $("#refreshBtn").disabled = false;
-    $("#barFill").style.width = "100%";
-    $("#progressTxt").textContent = r.error
-      ? "실패: " + r.error
-      : `완료 · 강좌 ${r.result?.classes ?? "?"} · 시간셀 ${r.result?.slots ?? "?"}`;
-    doSearch();
-    if (!r.error) { reconcileAll(); loadTimeStats(); }  // catalog changed
-  }
-}
-
-// ---------- 인원 추이 collection (admin) ----------
-let cntPoll = null;
 async function runCounts(force, confirm = false) {
   const years = $("#cntYears").value.split(",").map((s) => s.trim()).filter(Boolean);
   const tv = $("#cntTerm").value;
@@ -2321,27 +2310,12 @@ async function runCounts(force, confirm = false) {
     }
     return;
   }
-  cntPoll = setInterval(pollCounts, 1500);
-}
-async function pollCounts() {
-  const s = await loadStatus();
-  if (!s) return;
-  const r = s.counts_refresh || {};
-  const p = r.progress || {};
-  if (p.slot_total) {
-    $("#cntBar").style.width = Math.round((p.slot_index / p.slot_total) * 100) + "%";
-    $("#cntTxt").textContent = `${p.label || p.term} · ${p.slot_index}/${p.slot_total}`;
-  } else if (p.phase) {
-    $("#cntTxt").textContent = `${p.phase}: ${p.label || p.term || ""}`;
-  }
-  if (!r.running) {
-    clearInterval(cntPoll); cntPoll = null;
-    $("#cntBtn").disabled = $("#cntForceBtn").disabled = false;
-    $("#cntBar").style.width = "100%";
-    $("#cntTxt").textContent = r.error
-      ? "실패: " + r.error
-      : `완료 · 갱신 ${r.result?.updated ?? "?"} · 샘플 ${r.result?.samples ?? "?"}`;
-  }
+  _pollAdminTask({
+    statusKey: "counts_refresh", barSel: "#cntBar", txtSel: "#cntTxt",
+    btnSels: ["#cntBtn", "#cntForceBtn"],
+    formatProgress: (p) => `${p.label || p.term} · ${p.slot_index}/${p.slot_total}`,
+    formatDone: (r) => `완료 · 갱신 ${r?.updated ?? "?"} · 샘플 ${r?.samples ?? "?"}`,
+  });
 }
 
 // ---------- export / import ----------
@@ -2370,10 +2344,10 @@ function cleanManual(c) {
     sbjt_cd: c.sbjt_cd, lt_no: c.lt_no, professor: c.professor,
     credits: c.credits ?? null, slots: c.slots || [], manual: true };
 }
-// shape a stored entry from a fresh catalog row (mirrors addToTT/toggleWish)
+// shape a stored entry from a catalog or manual class (shared by addToTT, toggleWish, resolveEntries)
 function entryFrom(c) {
   return { year: c.year, term: c.term, name: c.name, sbjt_cd: c.sbjt_cd, lt_no: c.lt_no,
-    professor: c.professor, credits: c.credits, slots: c.slots || [] };
+    professor: c.professor, credits: c.credits, slots: c.slots || [], manual: c.manual || undefined };
 }
 // label a dropped ref for the import notice. New (connection-only) files carry no name,
 // so fall back to the course/section codes; old full-data files still show the name.
@@ -2422,8 +2396,7 @@ async function importTTJson(file) {
   if (!res) return;                         // lookup failed — keep current timetable
   pushUndo();
   timetable = res.entries;
-  saveTT(); renderSheets(); renderTT(); refreshCardStates();
-  if (detailClass) renderDetail();
+  _commitTT();
   if (res.dropped.length)
     alert(`현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개:\n${res.dropped.map(dropLabel).join(", ")}`);
 }
@@ -2582,16 +2555,33 @@ function foldIcs(line) {
   out.push((first ? "" : " ") + cur);
   return out.join("\r\n");
 }
-// one weekly recurring event per meeting block, Asia/Seoul, repeating until end date
-function exportTTIcs() {
-  if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
+// Shared date-range check + weekly recurrence expansion for ICS & Google Calendar.
+function _timetableRecurrences() {
   const start = $("#icsStart").value, end = $("#icsEnd").value;
-  if (!start || !end) { alert("시작일과 종료일을 선택하세요."); return; }
-  if (end < start) { alert("종료일이 시작일보다 빠릅니다."); return; }
+  if (!start || !end) return { error: "missing" };
+  if (end < start) return { error: "order" };
   const [ey, em, ed] = end.split("-").map(Number);
   const endYmd = `${ey}${pad2(em)}${pad2(ed)}`;
   // RRULE UNTIL must be UTC: 23:59:59 KST (UTC+9) on the end date == 14:59:59Z
   const until = `${endYmd}T145959Z`;
+  const items = [];
+  for (const c of timetable) {
+    for (const s of (c.slots || [])) {
+      if (s.day_index == null || !s.start_time || !s.end_time) continue;
+      const first = firstOnWeekday(start, s.day_index);
+      if (icsDate(first) > endYmd) continue;     // first occurrence past the range
+      items.push({ c, s, first, desc: `${c.professor || "미정"} · ${c.sbjt_cd}(${c.lt_no})` });
+    }
+  }
+  return { until, items };
+}
+// one weekly recurring event per meeting block, Asia/Seoul, repeating until end date
+function exportTTIcs() {
+  if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
+  const rec = _timetableRecurrences();
+  if (rec.error === "missing") { alert("시작일과 종료일을 선택하세요."); return; }
+  if (rec.error === "order") { alert("종료일이 시작일보다 빠릅니다."); return; }
+  if (!rec.items.length) { alert("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const L = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//class-checker//timetable//KO",
@@ -2600,26 +2590,18 @@ function exportTTIcs() {
     "BEGIN:STANDARD", "TZOFFSETFROM:+0900", "TZOFFSETTO:+0900",
     "TZNAME:KST", "DTSTART:19700101T000000", "END:STANDARD", "END:VTIMEZONE",
   ];
-  let n = 0;
-  for (const c of timetable) {
-    for (const s of (c.slots || [])) {
-      if (s.day_index == null || !s.start_time || !s.end_time) continue;
-      const first = firstOnWeekday(start, s.day_index);
-      if (icsDate(first) > endYmd) continue;     // first occurrence past the range
-      const day = icsDate(first);
-      n++;
-      L.push("BEGIN:VEVENT",
-        `UID:${c.year}-${c.term}-${c.sbjt_cd}-${c.lt_no}-${s.day_index}-${n}@class-checker`,
-        `DTSTAMP:${stamp}`,
-        `SUMMARY:${icsEscape(c.name)}`,
-        `DESCRIPTION:${icsEscape((c.professor || "미정") + " · " + c.sbjt_cd + "(" + c.lt_no + ")")}`,
-        `DTSTART;TZID=Asia/Seoul:${day}T${s.start_time.replace(":", "")}00`,
-        `DTEND;TZID=Asia/Seoul:${day}T${s.end_time.replace(":", "")}00`,
-        `RRULE:FREQ=WEEKLY;UNTIL=${until}`,
-        "END:VEVENT");
-    }
-  }
-  if (!n) { alert("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
+  rec.items.forEach(({ c, s, first, desc }, idx) => {
+    const day = icsDate(first);
+    L.push("BEGIN:VEVENT",
+      `UID:${c.year}-${c.term}-${c.sbjt_cd}-${c.lt_no}-${s.day_index}-${idx + 1}@class-checker`,
+      `DTSTAMP:${stamp}`,
+      `SUMMARY:${icsEscape(c.name)}`,
+      `DESCRIPTION:${icsEscape(desc)}`,
+      `DTSTART;TZID=Asia/Seoul:${day}T${s.start_time.replace(":", "")}00`,
+      `DTEND;TZID=Asia/Seoul:${day}T${s.end_time.replace(":", "")}00`,
+      `RRULE:FREQ=WEEKLY;UNTIL=${rec.until}`,
+      "END:VEVENT");
+  });
   L.push("END:VCALENDAR");
   const text = L.map(foldIcs).join("\r\n") + "\r\n";
   downloadBlob(new Blob([text], { type: "text/calendar;charset=utf-8" }), "timetable.ics");
@@ -2631,16 +2613,14 @@ const GCAL_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primar
 let _gisLoaded;
 // load Google Identity Services on demand (no Google script unless used)
 function loadGis() {
-  if (_gisLoaded) return _gisLoaded;
-  _gisLoaded = new Promise((res, rej) => {
-    if (window.google && google.accounts && google.accounts.oauth2) return res();
-    const s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.async = true; s.defer = true;
-    s.onload = () => res();
-    s.onerror = () => rej(new Error("GIS 스크립트 로드 실패 (네트워크 확인)"));
-    document.head.appendChild(s);
-  });
+  if (!_gisLoaded) {
+    _gisLoaded = _loadScript(
+      "https://accounts.google.com/gsi/client",
+      () => !!(window.google && google.accounts && google.accounts.oauth2),
+      "GIS 스크립트 로드 실패 (네트워크 확인)",
+      { async: true, defer: true },
+    );
+  }
   return _gisLoaded;
 }
 // OAuth client id is not a secret; keep it in localStorage, prompt once
@@ -2667,28 +2647,18 @@ function gcalToken(clientId) {
 }
 // reuse the ICS recurrence model: one weekly event per meeting block, Asia/Seoul
 function buildCalEvents() {
-  const start = $("#icsStart").value, end = $("#icsEnd").value;
-  if (!start || !end || end < start) return null;
-  const [ey, em, ed] = end.split("-").map(Number);
-  const endYmd = `${ey}${pad2(em)}${pad2(ed)}`;
-  const until = `${endYmd}T145959Z`;   // 23:59:59 KST == 14:59:59Z
-  const events = [];
-  for (const c of timetable) {
-    for (const s of (c.slots || [])) {
-      if (s.day_index == null || !s.start_time || !s.end_time) continue;
-      const f = firstOnWeekday(start, s.day_index);
-      if (icsDate(f) > endYmd) continue;
-      const ymd = `${f.getFullYear()}-${pad2(f.getMonth() + 1)}-${pad2(f.getDate())}`;
-      events.push({
-        summary: c.name,
-        description: (c.professor || "미정") + " · " + c.sbjt_cd + "(" + c.lt_no + ")",
-        start: { dateTime: `${ymd}T${s.start_time}:00`, timeZone: "Asia/Seoul" },
-        end: { dateTime: `${ymd}T${s.end_time}:00`, timeZone: "Asia/Seoul" },
-        recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${until}`],
-      });
-    }
-  }
-  return events;
+  const rec = _timetableRecurrences();
+  if (rec.error) return null;
+  return rec.items.map(({ c, s, first: f, desc }) => {
+    const ymd = `${f.getFullYear()}-${pad2(f.getMonth() + 1)}-${pad2(f.getDate())}`;
+    return {
+      summary: c.name,
+      description: desc,
+      start: { dateTime: `${ymd}T${s.start_time}:00`, timeZone: "Asia/Seoul" },
+      end: { dateTime: `${ymd}T${s.end_time}:00`, timeZone: "Asia/Seoul" },
+      recurrence: [`RRULE:FREQ=WEEKLY;UNTIL=${rec.until}`],
+    };
+  });
 }
 async function exportToGoogleCalendar() {
   if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
@@ -2815,9 +2785,8 @@ async function loadTrendTerm() {
   showTrendMsg("불러오는 중…");
   let data;
   try {
-    const r = await fetch("data/trend/" + meta.trend);
-    if (!r.ok) throw new Error(`trend HTTP ${r.status}`);
-    data = _validateTrendData(await r.json(), `trend ${meta.trend}`);
+    data = await _fetchJson("data/trend/" + meta.trend, _validateTrendData,
+      { label: "trend", source: `trend ${meta.trend}` });
   } catch (e) {
     console.warn(`trend ${meta.trend} rejected: ${e.message}`);
     _trend = { key: null, data: null, t: [], classes: [], byKey: new Map(), year, term };
@@ -2886,9 +2855,8 @@ async function shiftTrendWindow(delta) {
     const file = trendWinFile(target);
     $("#trendWinLabel").textContent = "불러오는 중…";
     try {
-      const r = await fetch("data/trend/" + file);
-      if (!r.ok) throw new Error(`trend HTTP ${r.status}`);
-      data = _validateTrendData(await r.json(), `trend ${file}`);
+      data = await _fetchJson("data/trend/" + file, _validateTrendData,
+        { label: "trend", source: `trend ${file}` });
       _trend.winCache.set(target, data);
       // Bounded: paging back through a whole semester used to keep every
       // window alive at once. The live window (the entry point) is kept.
@@ -3358,8 +3326,7 @@ function renderTrendLegend(s, visible) {
 // ---------- 졸업요건 (graduation audit) ----------
 const GRAD_AREA_KEY = "snu_grad_gyarea";    // {sbjt_cd: areaKey} manual 교양-area overrides
 const GRAD_STATE_KEY = "snu_grad_state";    // {picks:{semKey:sheetId}, list:[{type,major,year}], eng:{idx:bool}}
-let _gradIndex = null;
-const _gradSpecCache = {}, _gradReqCache = {};   // spec by file; 전필 set by batch-year
+const _gradReqCache = {};   // 전필 set by batch-year
 let _gradAreaOv = _gradLoad(GRAD_AREA_KEY, {});
 let _gradState = _gradLoad(GRAD_STATE_KEY, { picks: {}, list: null, eng: {} });
 if (!_isRecord(_gradAreaOv)) _gradAreaOv = {};
@@ -3373,76 +3340,35 @@ if (_gradState.list != null) {
 if (!_isRecord(_gradState.eng)) _gradState.eng = {};
 delete _gradState.sheets;   // drop legacy flat selection → blank start (spec §4)
 function _gradLoad(k, dflt) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? dflt; } catch { return dflt; } }
-function _gradSave(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); _quotaWarned = false; } catch (e) { _onQuota(e); } }
-async function _loadGradIndex() {
-  if (!_gradIndex) {
-    try {
-      const r = await fetch("data/grad_req/index.json");
-      if (!r.ok) throw new Error(`graduation index HTTP ${r.status}`);
-      _gradIndex = _validateGradIndex(await r.json());
-    } catch (e) {
-      console.error(`graduation index rejected: ${e.message}`);
-      _gradIndex = [];
-    }
-  }
-  return _gradIndex;
+function _gradSave(k, v) { _storeWrite(k, v); }
+function _loadGradIndex() {
+  return _cachedJson("gradIndex", "data/grad_req/index.json", _validateGradIndex, {
+    label: "graduation index", fallback: () => [], log: "error",
+  });
 }
-async function _loadGradSpec(file) {
-  if (file in _gradSpecCache) return _gradSpecCache[file];
-  try {
-    const r = await fetch("data/grad_req/" + file);
-    if (!r.ok) throw new Error(`graduation spec HTTP ${r.status}`);
-    _gradSpecCache[file] = _validateGradSpec(await r.json(), `graduation spec ${file}`);
-  } catch (e) {
-    console.warn(`graduation spec ${file} rejected: ${e.message}`);
-    _gradSpecCache[file] = null;
-  }
-  return _gradSpecCache[file];
+function _loadGradSpec(file) {
+  return _cachedJson(`gradSpec:${file}`, "data/grad_req/" + file, _validateGradSpec, {
+    label: "graduation spec", source: `graduation spec ${file}`, fallback: null,
+  });
 }
 // 단일 소스(full granularity): 코드 접두사 규칙 + 예외 목록. 교양 강좌 → 세부영역.
-let _gradAreaCodes = null;
-async function _loadAreaCodes() {
-  if (!_gradAreaCodes) {
-    try {
-      const r = await fetch("data/grad_req/gyo/area_codes.json");
-      if (!r.ok) throw new Error(`area codes HTTP ${r.status}`);
-      _gradAreaCodes = _validateAreaCodes(await r.json());
-    } catch (e) {
-      console.warn(`area codes rejected: ${e.message}`);
-      _gradAreaCodes = _emptyAreaCodes();
-    }
-  }
-  return _gradAreaCodes;
+function _loadAreaCodes() {
+  return _cachedJson("areaCodes", "data/grad_req/gyo/area_codes.json", _validateAreaCodes, {
+    label: "area codes", fallback: _emptyAreaCodes,
+  });
 }
 // 전공 코드 개편(renumber) 대응: sbjt_cd → canonical(동일교과목). 전필 매칭 시 양쪽 정규화.
-let _gradCodeEquiv = null;
-async function _loadCodeEquiv() {
-  if (!_gradCodeEquiv) {
-    try {
-      const r = await fetch("data/grad_req/code_equiv.json");
-      if (!r.ok) throw new Error(`code equivalence HTTP ${r.status}`);
-      _gradCodeEquiv = _validateCodeEquiv(await r.json());
-    } catch (e) {
-      console.warn(`code equivalence rejected: ${e.message}`);
-      _gradCodeEquiv = {};
-    }
-  }
-  return _gradCodeEquiv;
+function _loadCodeEquiv() {
+  return _cachedJson("codeEquiv", "data/grad_req/code_equiv.json", _validateCodeEquiv, {
+    label: "code equivalence", fallback: () => ({}),
+  });
 }
 // 단대/학부 교양 어댑터(self-contained): 세부영역 → 버킷 할당 + 최저학점.
-const _gyoCache = {};
-async function _loadGyo(id) {
-  if (!id || !_safeJsonFile(`${id}.json`)) return null;
-  if (id in _gyoCache) return _gyoCache[id];
-  try {
-    const r = await fetch("data/grad_req/gyo/" + id + ".json");
-    if (!r.ok) throw new Error(`general-education rules HTTP ${r.status}`);
-    _gyoCache[id] = _validateGyo(await r.json(), `general-education rules ${id}`);
-  } catch (e) {
-    console.warn(`general-education rules ${id} rejected: ${e.message}`);
-    _gyoCache[id] = null;
-  }
-  return _gyoCache[id];
+function _loadGyo(id) {
+  if (!id || !_safeJsonFile(`${id}.json`)) return Promise.resolve(null);
+  return _cachedJson(`gyo:${id}`, "data/grad_req/gyo/" + id + ".json", _validateGyo, {
+    label: "general-education rules", source: `general-education rules ${id}`, fallback: null,
+  });
 }
 // the chosen subset of timetables the audit runs against (NOT all sheets; managed on this
 // page only — adding/removing here never touches the real sheet list).
@@ -3875,14 +3801,14 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   if (track.select_min > 0) major.append(_gradBar("전공선택 (과목 수)", majorSelRows.length, track.select_min, "과목"));
   if (selectMinCredits > 0) major.append(_gradBar("전공선택 (학점)", selectCredits, selectMinCredits, "학점"));
   if (recogCr) major.append(el("div", { className: "grad-note" }, `전공선택인정: ${recogCr}학점 반영`));
+  const courseLine = (r, includeDept = true) => el("div", { className: "gfold-row" },
+    el("span", { className: "gfr-name" }, r.name),
+    el("span", { className: "gfr-code" }, r.sbjt_cd),
+    el("span", { className: "gfr-cr" }, `${r.credits}학점`),
+    ...(includeDept ? [el("span", { className: "gfr-dept" }, r.dept || "—")] : []));
   if (majorSelRows.length || recogRows.length) {
     const fold = el("details", { className: "grad-fold" });
     fold.append(el("summary", {}, `전공선택 인정 과목 ${majorSelRows.length + recogRows.length}개 · ${selectCredits}학점`));
-    const courseLine = (r) => el("div", { className: "gfold-row" },
-      el("span", { className: "gfr-name" }, r.name),
-      el("span", { className: "gfr-code" }, r.sbjt_cd),
-      el("span", { className: "gfr-cr" }, `${r.credits}학점`),
-      el("span", { className: "gfr-dept" }, r.dept || "—"));
     if (majorSelRows.length) {
       fold.append(el("div", { className: "gfold-grp" }, "전공 (전선)"));
       majorSelRows.forEach((r) => fold.append(courseLine(r)));
@@ -3923,10 +3849,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       if (matched.length) {
         const fold = el("details", { className: "grad-fold" });
         fold.append(el("summary", {}, `인정 과목 ${matched.length}개`));
-        matched.forEach((r) => fold.append(el("div", { className: "gfold-row" },
-          el("span", { className: "gfr-name" }, r.name),
-          el("span", { className: "gfr-code" }, r.sbjt_cd),
-          el("span", { className: "gfr-cr" }, `${r.credits}학점`))));
+        matched.forEach((r) => fold.append(courseLine(r, false)));
         gen.append(fold);
       }
     });
@@ -3945,10 +3868,11 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   }
 
   // 4) 기타 요건
+  const deptGenMet = (g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
   const extra = el("section", { className: "grad-sec" }, el("h3", {}, "기타 요건"));
   if (track.general) {
     (spec.dept_required_general || []).forEach((g) => {
-      const ok = rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
+      const ok = deptGenMet(g);
       extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") }, el("span", {}, (ok ? "✓ " : "○ ") + `${g.name} 필수`)));
     });
     const engOk = !!(_gradState.eng || {})[blkIdx];
@@ -3970,7 +3894,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       && gyBuckets.every((b) => bucketCr[b.key] >= b.min
           && (!b.pick_min_areas || bucketAreas[b.key].size >= b.pick_min_areas)
           && (b.area_min || []).every((am) => am.ref || areaMinCr(b, am) >= am.min))
-      && (spec.dept_required_general || []).every((g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name)))
+      && (spec.dept_required_general || []).every(deptGenMet)
       && !!(_gradState.eng || {})[blkIdx];
   }
 
@@ -4005,9 +3929,12 @@ function _loadWatch() {
   } catch { /* unreadable: start empty */ }
   return { items: {}, opts: {} };
 }
-function _saveWatch() {
-  try { localStorage.setItem(WATCH_KEY, JSON.stringify(_watch)); _quotaWarned = false; }
-  catch (e) { _onQuota(e); }
+function _saveWatch() { _storeWrite(WATCH_KEY, _watch); }
+function _onWatchChanged(repaintChart = true) {
+  _saveWatch();
+  renderWatchList();
+  startWatchPolling();
+  if (repaintChart && _trend.key) drawTrendChart();
 }
 const watchId = (year, term, key) => `${year}|${term}|${key}`;
 function _addWatch(c) {
@@ -4035,10 +3962,7 @@ async function watchWishlist() {
     added++;
   }
   if (added) await _askNotifyPermission();
-  _saveWatch();
-  renderWatchList();
-  startWatchPolling();
-  if (_trend.key) drawTrendChart();               // repaint the chart's toggle
+  _onWatchChanged();
   showToast(`찜한 강좌 ${added}개 알림 등록`
     + (already ? ` · 이미 등록 ${already}개` : "")
     + (unsupported ? ` · 인원 데이터가 없는 학기 ${unsupported}개 제외` : ""));
@@ -4062,10 +3986,8 @@ function watchButton(c, className) {
         ? `알림 등록 · 지금 여석 ${c.seats}개 — 여석이 0이 됐다가 다시 생기면 알려 드립니다.`
         : "알림 등록 · 여석이 생기면 알려 드립니다 (사이트가 열려 있는 동안).");
     }
-    _saveWatch();
     paint();
-    renderWatchList();
-    startWatchPolling();
+    _onWatchChanged(false);
   });
   paint();
   return b;
@@ -4093,9 +4015,8 @@ async function _checkWatches() {
     if (!meta?.trend) continue;
     let data;
     try {
-      const r = await fetch("data/trend/" + meta.trend, { cache: "no-cache" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      data = _validateTrendData(await r.json(), `trend ${meta.trend}`);
+      data = await _fetchJson("data/trend/" + meta.trend, _validateTrendData,
+        { label: "trend", source: `trend ${meta.trend}`, fetchOpts: { cache: "no-cache" } });
     } catch (e) { console.warn(`seat watch: ${e.message}`); continue; }
     const last = data.t.length - 1;
     for (const [id, it] of entries) {
@@ -4163,8 +4084,7 @@ function renderWatchList() {
         + (it.checked ? `확인 ${fmtTsFull(it.checked, TREND_TZ)}` : "확인 전")),
       el("button", { type: "button", className: "wish-mini", title: "알림 해제",
         "aria-label": `${it.label} 알림 해제`,
-        onclick: () => { delete _watch.items[id]; _saveWatch(); renderWatchList(); startWatchPolling();
-          if (_trend.key) drawTrendChart(); } }, "해제")));
+        onclick: () => { delete _watch.items[id]; _onWatchChanged(); } }, "해제")));
   }
   const perm = "Notification" in window ? Notification.permission : "unsupported";
   $("#trendWatchMeta").textContent = perm === "granted"
@@ -4333,19 +4253,11 @@ function _validateRoomsIndex(raw, source = "rooms index") {
     .map(([campus, building, name, year, term, terms]) =>
       ({ campus, building, name, key: `${campus}|${name}`, year, term, terms }));
 }
-let _roomsIndex = null;
-async function roomsIndex() {
-  if (!_roomsIndex) {
-    try {
-      const r = await fetch("data/classes/rooms-index.json", { cache: "no-cache" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      _roomsIndex = _validateRoomsIndex(await r.json());
-    } catch (e) {
-      console.warn(`rooms index unavailable — past-term rooms hidden (${e.message})`);
-      _roomsIndex = [];
-    }
-  }
-  return _roomsIndex;
+function roomsIndex() {
+  return _cachedJson("roomsIndex", "data/classes/rooms-index.json", _validateRoomsIndex, {
+    label: "rooms index", fetchOpts: { cache: "no-cache" }, fallback: () => [],
+    formatError: (e) => `rooms index unavailable — past-term rooms hidden (${e.message})`,
+  });
 }
 // key -> {room, meets}: every timed meeting of one term's rows, per room. A
 // meeting held in two rooms at once counts in both and names the other.
@@ -4482,7 +4394,7 @@ async function renderRoomsFinder() {
         f.room.name);
       const info = !f.current
         ? [el("span", { className: "rtag est" }, "추정"),
-           ` 마지막 수업 ${f.last.year} ${(SEMESTER_LABEL[f.last.term] || "").split(" ")[0]}`]
+           ` 마지막 수업 ${f.last.year} ${shortTermLabel(f.last.term, { fallback: false })}`]
         : [f.next ? `${hhmm(f.next.a)} 「${f.next.c.name}」 시작` : "이후 수업 없음"];
       ul.append(el("div", { className: "room-row" }, a, el("span", { className: "room-next" }, ...info)));
     }
@@ -4519,7 +4431,7 @@ async function renderRoomWeek(param) {
   head.replaceChildren(); grid.replaceChildren(); note.textContent = "";
   if (!room) { head.append(el("h2", {}, param)); note.textContent = "강의실을 찾을 수 없습니다."; return; }
   const [y, t] = roomsState.term.split("|");
-  const termLabel = `${y} ${(SEMESTER_LABEL[t] || "").split(" ")[0]}`;
+  const termLabel = `${y} ${shortTermLabel(t, { fallback: false })}`;
   const classes = new Set((hit?.meets || []).map((m) => classKey(m.c)));
   head.append(el("h2", {}, roomLabel(room)),
     el("span", { className: "rooms-note" },
@@ -4534,7 +4446,7 @@ async function renderRoomWeek(param) {
   if (!hit) {
     note.append(`이번 학기(${termLabel}) 이 방에 배정된 수업이 없습니다. `);
     if (known) note.append(el("span", { className: "rtag est" }, "추정"),
-      ` 마지막 수업 ${known.year} ${(SEMESTER_LABEL[known.term] || "").split(" ")[0]}`);
+      ` 마지막 수업 ${known.year} ${shortTermLabel(known.term, { fallback: false })}`);
     return;
   }
   const ms = hit.meets;
@@ -4636,7 +4548,7 @@ function init() {
     if (s && s.refresh && s.refresh.running && $("#refreshProgress")) {
       $("#refreshProgress").classList.remove("hidden");
       $("#refreshBtn").disabled = true;
-      pollTimer = setInterval(pollRefresh, 1500);
+      _pollAdminTask(_refreshTaskCfg);
     }
   });
   _seedActiveChanges();                       // instant banner from stored flags
@@ -4668,8 +4580,7 @@ function init() {
   $("#watchClearAll")?.addEventListener("click", () => {
     if (!confirm("여석 알림을 모두 해제할까요?")) return;
     _watch.items = {};
-    _saveWatch(); renderWatchList(); startWatchPolling();
-    if (_trend.key) drawTrendChart();
+    _onWatchChanged();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && Object.keys(_watch.items).length) checkWatches();
@@ -4726,9 +4637,9 @@ function init() {
 // force all coalesced renders + the deferred meta write to run NOW. Used by PNG export
 // (reads live DOM geometry) and on page hide (so a pending meta write isn't lost).
 function flushUI() {
-  if (_sheetsRaf) { cancelAnimationFrame(_sheetsRaf); _sheetsRaf = 0; renderSheetsNow(); }
-  if (_ttRaf) { cancelAnimationFrame(_ttRaf); _ttRaf = 0; renderTTNow(); }
-  if (_cardsRaf) { cancelAnimationFrame(_cardsRaf); _cardsRaf = 0; refreshCardStatesNow(); }
+  renderSheets.flush();
+  renderTT.flush();
+  refreshCardStates.flush();
   flushMeta();
 }
 // ==================== 강의탐색 (Explore) ====================
@@ -4748,9 +4659,29 @@ function exProfs(row) {
 function exSemLabel(termIdx) {
   const t = _EX && _EX.terms[termIdx];
   if (!t) return "";
-  const [year, code] = t;
-  const lbl = (SEMESTER_LABEL[code] || "").split(" ")[0] || code;
-  return `${year} ${lbl}`;
+  return `${t[0]} ${shortTermLabel(t[1])}`;
+}
+function _exHashLink(className, hash, ...kids) {
+  const a = el("a", { className, href: hash }, ...kids);
+  a.onclick = (e) => { e.preventDefault(); location.hash = hash; };
+  return a;
+}
+function _openExploreDetail() {
+  $("#exploreSearch")?.classList.add("hidden");
+  const box = $("#exploreDetail");
+  if (box) box.classList.remove("hidden");
+  return box;
+}
+function _exDetailEmpty(box, msg) {
+  box.replaceChildren(el("div", { className: "ex-empty" },
+    el("p", {}, msg),
+    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색으로")));
+}
+function _exDetailHead(title, sub) {
+  return el("div", { className: "ex-detail-head" },
+    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색"),
+    el("h2", { className: "ex-title" }, title),
+    el("div", { className: "ex-sub" }, sub));
 }
 
 // Reverse index: profId -> [{ code, o }] over every offering row. Built once (O(N)
@@ -4841,13 +4772,11 @@ function exProfResultRow(profId) {
   const p = _EX.profs[profId];
   const depts = (p.depts || []).map((d) => _EX.depts[d]).filter(Boolean).join(", ") || "정보 없음";
   const n = (exProfIndex().get(profId) || []).length;
-  const row = el("a", { className: "ex-row ex-row-prof", href: "#prof/" + encodeURIComponent(p.id) },
+  return _exHashLink("ex-row ex-row-prof", "#prof/" + encodeURIComponent(p.id),
     el("span", { className: "ex-name" }, p.name || "정보 없음"),
     el("span", { className: "ex-tag ex-tag-prof" }, "교수"),
     el("span", { className: "ex-dept" }, depts),
     el("span", { className: "ex-meta" }, `강의 ${n}개`));
-  row.onclick = (e) => { e.preventDefault(); location.hash = "#prof/" + encodeURIComponent(p.id); };
-  return row;
 }
 
 function exResultRow(c) {
@@ -4855,13 +4784,11 @@ function exResultRow(c) {
   const top = c.o[0];                                   // newest offering
   const dept = _EX.depts[top[3]] || "정보 없음";
   const sem = exSemLabel(top[0]);
-  const row = el("a", { className: "ex-row", href: "#code/" + encodeURIComponent(c.c) },
+  return _exHashLink("ex-row", "#code/" + encodeURIComponent(c.c),
     el("span", { className: "ex-name" }, name),
     el("span", { className: "ex-code" }, c.c),
     el("span", { className: "ex-dept" }, dept),
     el("span", { className: "ex-meta" }, sem));
-  row.onclick = (e) => { e.preventDefault(); location.hash = "#code/" + encodeURIComponent(c.c); };
-  return row;
 }
 
 function renderExploreResults() {
@@ -4902,9 +4829,7 @@ function exProfLinks(row) {
   if (!named.length) { wrap.append(document.createTextNode("정보 없음")); return wrap; }
   named.forEach((p, k) => {
     if (k) wrap.append(document.createTextNode(", "));
-    const a = el("a", { className: "ex-plink", href: "#prof/" + encodeURIComponent(p.id) }, p.name);
-    a.onclick = (e) => { e.preventDefault(); location.hash = "#prof/" + encodeURIComponent(p.id); };
-    wrap.append(a);
+    wrap.append(_exHashLink("ex-plink", "#prof/" + encodeURIComponent(p.id), p.name));
   });
   return wrap;
 }
@@ -4914,26 +4839,13 @@ function exProfLinks(row) {
 function exTermChrono(termIdx) { const t = _EX.terms[termIdx]; return Number(t[0]) * 10 + termRank(t[1]); }
 
 function renderCodeDetail(sbjt_cd) {
-  $("#exploreSearch")?.classList.add("hidden");
-  const box = $("#exploreDetail"); if (!box) return;
-  box.classList.remove("hidden");
-
+  const box = _openExploreDetail(); if (!box) return;
   const c = _EX.byCode.get(sbjt_cd);
-  if (!c) {
-    box.replaceChildren(
-      el("div", { className: "ex-empty" },
-        el("p", {}, "해당 과목코드를 찾을 수 없습니다."),
-        el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색으로")));
-    return;
-  }
+  if (!c) { _exDetailEmpty(box, "해당 과목코드를 찾을 수 없습니다."); return; }
 
   const curName = _EX.names[c.names[0]] || "(이름 없음)";
   const depts = [...new Set(c.o.map((o) => _EX.depts[o[3]]).filter(Boolean))].join(", ") || "정보 없음";
-
-  const header = el("div", { className: "ex-detail-head" },
-    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색"),
-    el("h2", { className: "ex-title" }, curName),
-    el("div", { className: "ex-sub" }, `${sbjt_cd} · ${depts}`));
+  const header = _exDetailHead(curName, `${sbjt_cd} · ${depts}`);
 
   // rename notice: older distinct names (newest-first, skipping current)
   const older = c.names.slice(1).map((i) => _EX.names[i]).filter(Boolean);
@@ -4964,35 +4876,22 @@ function renderCodeDetail(sbjt_cd) {
 }
 
 function renderProfDetail(profIdStr) {
-  $("#exploreSearch")?.classList.add("hidden");
-  const box = $("#exploreDetail"); if (!box) return;
-  box.classList.remove("hidden");
-
+  const box = _openExploreDetail(); if (!box) return;
   const pid = _EX.profById.get(profIdStr);
   const p = pid == null ? null : _EX.profs[pid];
-  if (!p) {
-    box.replaceChildren(el("div", { className: "ex-empty" },
-      el("p", {}, "해당 교수를 찾을 수 없습니다."),
-      el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색으로")));
-    return;
-  }
+  if (!p) { _exDetailEmpty(box, "해당 교수를 찾을 수 없습니다."); return; }
 
   const depts = (p.depts || []).map((d) => _EX.depts[d]).filter(Boolean).join(", ") || "정보 없음";
   const refs = (exProfIndex().get(pid) || []).slice();   // {code, o}
   refs.sort((a, b) => exTermChrono(b.o[0]) - exTermChrono(a.o[0]));   // newest-first (year desc, season desc)
-
-  const header = el("div", { className: "ex-detail-head" },
-    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색"),
-    el("h2", { className: "ex-title" }, p.name || "정보 없음"),
-    el("div", { className: "ex-sub" }, `교수 · ${depts} · 강의 ${refs.length}개`));
+  const header = _exDetailHead(p.name || "정보 없음", `교수 · ${depts} · 강의 ${refs.length}개`);
 
   const list = el("div", { className: "ex-hist" });
   let prevTerm = null;
   for (const { code, o } of refs) {
     const others = exProfs(o).filter((i) => i !== pid).map((i) => _EX.profs[i]?.name).filter(Boolean);
-    const nameLink = el("a", { className: "ex-h-name", href: "#code/" + encodeURIComponent(code.c) },
+    const nameLink = _exHashLink("ex-h-name", "#code/" + encodeURIComponent(code.c),
       _EX.names[o[1]] || "(이름 없음)");
-    nameLink.onclick = (e) => { e.preventDefault(); location.hash = "#code/" + encodeURIComponent(code.c); };
     const semStart = prevTerm !== null && o[0] !== prevTerm; prevTerm = o[0];
     const row = el("div", { className: "ex-hrow ex-hrow-prof" + (semStart ? " ex-sem-start" : "") },
       el("span", { className: "ex-h-sem" }, exSemLabel(o[0])),
@@ -5072,11 +4971,10 @@ async function loadProfReview() {
 function exCodeLinkAnchor(entry) {
   const target = _EX.byCode.get(entry.c);
   const nm = target ? (_EX.names[target.names[0]] || "(이름 없음)") : "(알 수 없음)";
-  const a = el("a", { className: "ex-clink", href: "#code/" + encodeURIComponent(entry.c) },
+  const a = _exHashLink("ex-clink", "#code/" + encodeURIComponent(entry.c),
     el("span", { className: "ex-clink-name" }, nm),
     el("span", { className: "ex-clink-code" }, entry.c));
   if (entry.conf !== "confirmed") a.append(el("span", { className: "ex-badge-guess" }, "추정"));
-  a.onclick = (e) => { e.preventDefault(); location.hash = "#code/" + encodeURIComponent(entry.c); };
   return a;
 }
 
@@ -5118,22 +5016,19 @@ async function loadCodeLinkReview() {
         ` ${pn} (${prev}) → ${nn} (${next})`));
     const ok = el("button", { className: "cl-confirm" }, "확정 Confirm");
     const no = el("button", { className: "cl-reject" }, "거부 Reject");
-    ok.onclick = async () => {
-      ok.disabled = no.disabled = true;
-      try {
-        await api("/api/code-link", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prev, next, note: `confirmed ${new Date().toISOString().slice(0, 10)}` }) });
-        ok.textContent = "저장됨 Saved";
-      } catch { ok.textContent = "실패 Failed"; ok.disabled = no.disabled = false; }
+    const wireAction = (btn, endpoint, body) => {
+      btn.onclick = async () => {
+        ok.disabled = no.disabled = true;
+        try {
+          await api(endpoint, { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body) });
+          btn.textContent = "저장됨 Saved";
+        } catch { btn.textContent = "실패 Failed"; ok.disabled = no.disabled = false; }
+      };
     };
-    no.onclick = async () => {
-      ok.disabled = no.disabled = true;
-      try {
-        await api("/api/code-suppress", { method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ a: prev, b: next, note: `rejected ${new Date().toISOString().slice(0, 10)}` }) });
-        no.textContent = "저장됨 Saved";
-      } catch { no.textContent = "실패 Failed"; ok.disabled = no.disabled = false; }
-    };
+    const today = () => new Date().toISOString().slice(0, 10);
+    wireAction(ok, "/api/code-link", { prev, next, note: `confirmed ${today()}` });
+    wireAction(no, "/api/code-suppress", { a: prev, b: next, note: `rejected ${today()}` });
     g.append(ok, no);
     box.append(g);
   }

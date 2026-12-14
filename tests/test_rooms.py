@@ -1,17 +1,12 @@
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
 import sys
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from _harness import WEB_ROOT, WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 SCRAPER = WEB_ROOT.parent
 FIXTURE = SCRAPER / "tests" / "fixtures" / "room_names.json"
 YEAR, TERM = "2026", "U000200002U000300001"
@@ -47,43 +42,20 @@ def expected_free(day, a, b, campus, building="", past=True):
     return sorted(k for k in keys if ok(k))
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
+class RoomsDataTests(WebTestCase):
+    PAGE_HASH = "#rooms"
 
-
-class RoomsDataTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#rooms"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def _run(self, steps, color_scheme=None) -> None:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page(color_scheme=color_scheme)
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_function("() => typeof normRoom === 'function'", timeout=20000)
-                # The finder defaults to the site's semester (config.js), which moves
-                # every term; pin the term the expectations are computed from.
-                page.wait_for_function(
-                    "(v) => [...(document.querySelector('#roomTerm')?.options || [])]"
-                    ".some((o) => o.value === v)", arg=f"{YEAR}|{TERM}", timeout=20000)
-                page.select_option("#roomTerm", f"{YEAR}|{TERM}")
-                steps(page)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
+    def _run_rooms(self, steps, color_scheme=None) -> None:
+        def wrapped(page):
+            page.wait_for_function("() => typeof normRoom === 'function'", timeout=20000)
+            # The finder defaults to the site's semester (config.js), which moves
+            # every term; pin the term the expectations are computed from.
+            page.wait_for_function(
+                "(v) => [...(document.querySelector('#roomTerm')?.options || [])]"
+                ".some((o) => o.value === v)", arg=f"{YEAR}|{TERM}", timeout=20000)
+            page.select_option("#roomTerm", f"{YEAR}|{TERM}")
+            steps(page)
+        self._run(wrapped, goto=self.base, color_scheme=color_scheme)
 
     def test_js_normalizer_matches_the_shared_fixture(self) -> None:
         if not FIXTURE.exists():
@@ -95,14 +67,14 @@ class RoomsDataTests(unittest.TestCase):
                                 " return [r.campus, r.building, r.name]; })", cases)
             self.assertEqual(got, [[c["campus"], c["building"], c["name"]] for c in cases])
             self.assertIsNone(page.evaluate("normRoom('#')"))
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_rooms_index_loads(self) -> None:
         def steps(page):
             n = page.evaluate("async () => (await roomsIndex()).length")
             self.assertEqual(n, len(json.loads((WEB_ROOT / "data/classes/rooms-index.json")
                                                .read_text())["rooms"]))
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_free_rooms_match_an_independent_computation(self) -> None:
         queries = [(1, 18 * 60, 21 * 60, "관악", ""), (0, 9 * 60, 10 * 60 + 30, "관악", "24"),
@@ -117,7 +89,7 @@ class RoomsDataTests(unittest.TestCase):
                         .map((f) => f.room.key).sort(); }""", [day, a, b, campus, bld])
                 with self.subTest(q=(day, a, b, campus, bld)):
                     self.assertEqual(got, expected_free(day, a, b, campus, bld))
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_finder_lists_the_same_rooms_grouped_by_building(self) -> None:
         def steps(page):
@@ -129,7 +101,7 @@ class RoomsDataTests(unittest.TestCase):
             self.assertEqual(sorted(names), expected_free(1, 18 * 60, 21 * 60, "관악"))
             self.assertIn(f"빈 강의실 {len(names)}개", page.text_content("#roomsSummary"))
             self.assertEqual(page.locator("details.room-bld[open]").count(), 3)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_campus_change_clears_the_building(self) -> None:
         def steps(page):
@@ -138,21 +110,21 @@ class RoomsDataTests(unittest.TestCase):
             self.assertEqual(page.input_value("#roomBuilding"), "")
             page.wait_for_timeout(200)
             self.assertGreater(page.locator("#roomsResults .room-row").count(), 0)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_a_term_without_rooms_says_so(self) -> None:
         def steps(page):
             page.select_option("#roomTerm", "2027|U000200001U000300001")
             page.wait_for_function("() => /공개되지 않았습니다/.test(document.querySelector('#roomsSummary').textContent)")
             self.assertEqual(page.locator("#roomsResults .room-row").count(), 0)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_phone_width_has_no_horizontal_scroll(self) -> None:
         def steps(page):
             page.set_viewport_size({"width": 390, "height": 800})
             page.wait_for_timeout(300)
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_week_shows_the_rooms_meetings_and_shared_rooms(self) -> None:
         rows = json.loads((WEB_ROOT / f"data/classes/{YEAR}_{TERM}.json").read_text())
@@ -171,7 +143,7 @@ class RoomsDataTests(unittest.TestCase):
             self.assertIn("동시 사용", page.text_content("#roomGrid"))
             page.locator("#roomGrid .ttx-block").first.click()
             page.wait_for_selector("#detailTitle")
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_class_detail_room_links_to_the_week(self) -> None:
         def steps(page):
@@ -182,7 +154,7 @@ class RoomsDataTests(unittest.TestCase):
             page.wait_for_selector(".d-grid .room-link")
             page.locator(".d-grid .room-link").first.click()
             page.wait_for_function("() => location.hash.startsWith('#room/')")
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_week_grid_shows_the_whole_finder_window(self) -> None:
         rows = json.loads((WEB_ROOT / f"data/classes/{YEAR}_{TERM}.json").read_text())
@@ -202,7 +174,7 @@ class RoomsDataTests(unittest.TestCase):
             page.wait_for_selector("#roomGrid .ttx-window")
             h = page.evaluate("document.querySelector('#roomGrid .ttx-window').getBoundingClientRect().height")
             self.assertAlmostEqual(h, 3 * page.evaluate("HOUR_PX"), delta=1)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_phone_nav_is_one_scrollable_row_in_order(self) -> None:
         def steps(page):
@@ -221,7 +193,7 @@ class RoomsDataTests(unittest.TestCase):
               return [a.left, a.right, n.left, n.right]; }""")
             self.assertGreaterEqual(box[0], box[2] - 1)
             self.assertLessEqual(box[1], box[3] + 1)
-        self._run(steps)
+        self._run_rooms(steps)
 
     def test_room_controls_match_the_site_control_style(self) -> None:
         props = ["fontFamily", "fontSize", "padding", "borderTopColor", "borderTopWidth",
@@ -249,4 +221,8 @@ class RoomsDataTests(unittest.TestCase):
             return steps
 
         for scheme in ("light", "dark"):
-            self._run(steps_for(scheme), color_scheme=scheme)
+            self._run_rooms(steps_for(scheme), color_scheme=scheme)
+
+
+if __name__ == "__main__":
+    unittest.main()

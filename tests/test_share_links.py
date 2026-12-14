@@ -1,55 +1,23 @@
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
-import threading
 import unittest
 from urllib.parse import quote, unquote
 
-from playwright.sync_api import sync_playwright
+from _harness import WEB_ROOT, WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 YEAR, TERM = "2026", "U000200002U000300001"
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-class ShareLinkTests(unittest.TestCase):
+class ShareLinkTests(WebTestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
-        cls.thread.start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html"
+        super().setUpClass()
         rows = json.loads((WEB_ROOT / "data" / "classes" / f"{YEAR}_{TERM}.json").read_text())
         trend = json.loads((WEB_ROOT / "data" / "trend" / f"trend_{YEAR}_{TERM}.json").read_text())
         cls.row = next(r for r in rows if f"{r['sbjt_cd']}({r['lt_no']})" in trend["series"])
         cls.key = f"{cls.row['sbjt_cd']}({cls.row['lt_no']})"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
-    def _run(self, fn) -> None:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                fn(page)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
 
     def _hash(self, route: str) -> str:
         return f"#{route}/{quote(YEAR + '|' + TERM, safe='')}/{quote(self.key, safe='')}"
@@ -101,52 +69,33 @@ class ShareLinkTests(unittest.TestCase):
         self._run(steps)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-class HomeLinkTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.root = f"http://127.0.0.1:{cls.server.server_port}/"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
+class HomeLinkTests(WebTestCase):
     def test_title_returns_to_the_site_root(self) -> None:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.goto(self.root + "index.html#trend", wait_until="domcontentloaded")
-                page.wait_for_selector(".home-link")
-                page.click(".home-link")
-                page.wait_for_url(self.root)
-                page.wait_for_function(
-                    "() => document.querySelector('.page.active')?.dataset.page === 'timetable'")
-                self.assertEqual(page.evaluate("() => location.hash"), "")
-            finally:
-                browser.close()
+        def steps(page):
+            page.wait_for_selector(".home-link")
+            page.click(".home-link")
+            page.wait_for_url(self.root)
+            page.wait_for_function(
+                "() => document.querySelector('.page.active')?.dataset.page === 'timetable'")
+            self.assertEqual(page.evaluate("() => location.hash"), "")
+
+        self._run(steps, goto=self.root + "index.html#trend")
 
 
 class RouteClosesDrawerTests(HomeLinkTests):
     def test_leaving_a_class_link_closes_its_drawer(self) -> None:
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                rows = json.loads((WEB_ROOT / "data" / "classes" / f"{YEAR}_{TERM}.json").read_text())
-                key = f"{rows[0]['sbjt_cd']}({rows[0]['lt_no']})"
-                page.goto(self.root + f"index.html#class/{quote(YEAR + '|' + TERM, safe='')}/"
-                          f"{quote(key, safe='')}", wait_until="domcontentloaded")
-                page.wait_for_selector("#detailDrawer:not(.hidden) h3", timeout=15000)
-                page.evaluate("() => { location.hash = '#trend'; }")
-                page.wait_for_selector("#detailDrawer", state="hidden", timeout=5000)
-                self.assertTrue(page.is_hidden("#detailOverlay"))
-            finally:
-                browser.close()
+        rows = json.loads((WEB_ROOT / "data" / "classes" / f"{YEAR}_{TERM}.json").read_text())
+        key = f"{rows[0]['sbjt_cd']}({rows[0]['lt_no']})"
+        url = self.root + f"index.html#class/{quote(YEAR + '|' + TERM, safe='')}/{quote(key, safe='')}"
+
+        def steps(page):
+            page.wait_for_selector("#detailDrawer:not(.hidden) h3", timeout=15000)
+            page.evaluate("() => { location.hash = '#trend'; }")
+            page.wait_for_selector("#detailDrawer", state="hidden", timeout=5000)
+            self.assertTrue(page.is_hidden("#detailOverlay"))
+
+        self._run(steps, goto=url)
+
+
+if __name__ == "__main__":
+    unittest.main()
