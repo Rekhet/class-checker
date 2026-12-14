@@ -35,8 +35,11 @@ class TrendWindowNavTests(WebTestCase):
     def _open_trend(self, page):
         page.goto(self.base, wait_until="domcontentloaded")
         page.select_option("#trendTerm", TERM)
+        # The default semester also enables #trendClass, so wait for TERM itself.
         page.wait_for_function(
-            "() => !document.querySelector('#trendClass').disabled",
+            "(v) => !!_trend.live && `${_trend.year}|${_trend.term}` === v"
+            " && !document.querySelector('#trendClass').disabled",
+            arg=TERM,
             timeout=15000,
         )
 
