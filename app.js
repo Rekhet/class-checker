@@ -394,7 +394,7 @@ function trendSeriesOf(data, key) {
 }
 
 function _emptyExploreData() {
-  return { version: 0, generated: "", names: [], profs: [], depts: [], terms: [], codes: [],
+  return { names: [], profs: [], depts: [], terms: [], codes: [],
     byCode: new Map(), profById: new Map() };
 }
 function _validateExploreData(raw, source = "explore index") {
@@ -654,11 +654,10 @@ async function termRows(year, term) {
     let rows = [];
     if (meta) {
       try {
-        const r = await fetch("data/classes/" + meta.file);
-        if (r.ok) rows = _validateClassRows(await r.json(), `term ${meta.file}`);
-        else console.warn(`term ${meta.file}: HTTP ${r.status} — skipped`);
+        rows = await _fetchJson("data/classes/" + meta.file, _validateClassRows,
+          { label: `term ${meta.file}`, source: `term ${meta.file}` });
       } catch (e) {
-        console.warn(`term ${meta.file}: unreadable — skipped (${e.message})`);
+        console.warn(`${e.message} — skipped`);
       }
     }
     _termData.set(key, rows);
@@ -736,27 +735,23 @@ function matchRow(c, f) {
 }
 // busy meeting intervals from the current timetable (skip removed; keep key to
 // exclude a class from clashing with itself)
-function timetableBusy() {
-  const busy = [];
-  for (const c of timetable) {
-    if (c.removed) continue;
-    const key = classKey(c);
-    for (const s of (c.slots || [])) {
-      if (s.day_index == null || !s.start_time || !s.end_time) continue;
-      busy.push({ key, d: s.day_index, a: toMin(s.start_time), b: toMin(s.end_time) });
-    }
+// Timed meetings of a class: {s, day, a, b}, a/b in minutes since midnight.
+function timedMeetings(c) {
+  const out = [];
+  for (const s of c?.slots || []) {
+    if (s.day_index == null || !s.start_time || !s.end_time) continue;
+    out.push({ s, day: s.day_index, a: toMin(s.start_time), b: toMin(s.end_time) });
   }
-  return busy;
+  return out;
+}
+function timetableBusy() {
+  return timetable.filter((c) => !c.removed)
+    .flatMap((c) => timedMeetings(c).map(({ day, a, b }) => ({ key: classKey(c), day, a, b })));
 }
 function overlapsBusy(c, busy) {
   const key = classKey(c);
-  for (const s of (c.slots || [])) {
-    if (s.day_index == null || !s.start_time || !s.end_time) continue;
-    const a = toMin(s.start_time), b = toMin(s.end_time);
-    for (const x of busy)
-      if (x.key !== key && x.d === s.day_index && a < x.b && x.a < b) return true;
-  }
-  return false;
+  return timedMeetings(c).some(({ day, a, b }) =>
+    busy.some((x) => x.key !== key && x.day === day && a < x.b && x.a < b));
 }
 // Same order as String#localeCompare with the default locale, without
 // re-resolving the locale on every comparison of a multi-thousand-row sort.
@@ -1028,15 +1023,10 @@ function fillSelects() {
   period.append(el("option", { value: "" }, "전체 All"));
   PERIODS.forEach((p) => period.append(
     el("option", { value: p }, `${p}교시 (${periodLabel(p)}:00~)`)));
-  const rt = $("#refreshTerm");        // admin panel — absent on a production page
-  if (rt) {
-    rt.append(el("option", { value: "" }, "전체 All"));
-    ADMIN_TERMS.forEach((t) => rt.append(el("option", { value: t.code }, t.label)));
-  }
-  const ct = $("#cntTerm");            // 인원 추이 collection panel (admin only)
-  if (ct) {
-    ct.append(el("option", { value: "" }, "전체 All"));
-    ADMIN_TERMS.forEach((t) => ct.append(el("option", { value: t.code }, t.label)));
+  // admin panels (refresh, 인원 추이 collection) — absent on a production page
+  for (const sel of [$("#refreshTerm"), $("#cntTerm")].filter(Boolean)) {
+    sel.append(el("option", { value: "" }, "전체 All"));
+    ADMIN_TERMS.forEach((t) => sel.append(el("option", { value: t.code }, t.label)));
   }
   const md = $("#mDay");
   DAYS.forEach((d, i) => md.append(el("option", { value: i }, `${d} ${DAY_EN[i]}`)));
@@ -1087,24 +1077,21 @@ function applySearchDefaults() {
   if (t && tEl && [...tEl.options].some((o) => o.value === t)) tEl.value = t;
 }
 
+// dataIndex() never rejects (it falls back to an empty index), so these loaders
+// need no try/catch; fillChips skips a missing container.
 async function loadDepartments() {
-  try {
-    const { departments } = await dataIndex();
-    const dl = $("#deptList");
-    dl.replaceChildren();
-    departments.forEach((d) => dl.append(el("option", { value: d })));
-  } catch { /* autocomplete is optional; free-text search still works */ }
+  const { departments } = await dataIndex();
+  const dl = $("#deptList"); if (!dl) return;   // autocomplete is optional
+  dl.replaceChildren(...departments.map((d) => el("option", { value: d })));
 }
 
 // 과정 (level) and 이수구분 (type) come from the same classification list; LEVELS
 // marks which tokens are "과정" so currentFilters can split the selected chips.
 const LEVELS = ["학사", "대학원", "석박사통합", "석사", "박사"];
 async function loadClassifications() {
-  try {
-    const { classifications } = await dataIndex();
-    fillChips("levelChips", classifications.filter((t) => LEVELS.includes(t)));    // 과정
-    fillChips("typeChips", classifications.filter((t) => !LEVELS.includes(t)));    // 이수구분
-  } catch { /* classification filters optional */ }
+  const { classifications } = await dataIndex();
+  fillChips("levelChips", classifications.filter((t) => LEVELS.includes(t)));    // 과정
+  fillChips("typeChips", classifications.filter((t) => !LEVELS.includes(t)));    // 이수구분
 }
 
 // 학년: raw '0' means 전학년 (no grade restriction); show it readably.
@@ -1120,28 +1107,16 @@ const gradeLabel = (g) => {
   return g;
 };
 async function loadGrades() {
-  try {
-    const { grades } = await dataIndex();
-    const seen = new Set();
-    const bucketed = grades.reduce((acc, g) => {
-      const b = gradeBucket(g);
-      if (!seen.has(b)) { seen.add(b); acc.push(b); }
-      return acc;
-    }, []);
-    fillChips("gradeChips", bucketed, gradeLabel);
-  } catch { /* grade filter optional */ }
+  const { grades } = await dataIndex();
+  fillChips("gradeChips", [...new Set(grades.map(gradeBucket))], gradeLabel);
 }
 
 // 평가방식 (성적부여형태): 미수집 데이터셋(index.json에 gradings 없음)이어도 칩은
 // 항상 뜨도록 고정 목록으로 폴백; 필터 결과가 빈 것은 데이터 부재의 올바른 표현.
 const GRADING_FALLBACK = ["A~F", "S/U", "S+/S/U"];
 async function loadGradings() {
-  let list = GRADING_FALLBACK;
-  try {
-    const { gradings } = await dataIndex();
-    if (gradings?.length) list = gradings;
-  } catch { /* grading filter optional */ }
-  fillChips("gradingChips", list);
+  const { gradings } = await dataIndex();
+  fillChips("gradingChips", gradings.length ? gradings : GRADING_FALLBACK);
 }
 
 async function loadStatus() {
@@ -1157,11 +1132,9 @@ async function loadStatus() {
     return s;
   } catch {
     // no backend (static host): summarise from the data index instead
-    try {
-      const { terms } = await dataIndex();
-      const total = terms.reduce((n, t) => n + (t.count || 0), 0);
-      $("#status").textContent = `강좌 ${total} · 학기 ${terms.length}`;
-    } catch { $("#status").textContent = "—"; }
+    const { terms } = await dataIndex();
+    const total = terms.reduce((n, t) => n + (t.count || 0), 0);
+    $("#status").textContent = `강좌 ${total} · 학기 ${terms.length}`;
   }
 }
 
@@ -1496,16 +1469,6 @@ function deleteSheet(i) {
   if (id == null) return;
   if (!confirm(`'${meta.names[id]}' 시간표를 삭제할까요?`)) return;
   _removeSheets(new Set([id]));
-}
-// delete many sheets with a SINGLE confirm (vs one dialog per call). Never deletes the
-// active sheet, so one always remains. `ids` omitted/empty = all sheets but the active one.
-function deleteSheetsBulk(ids, { confirm: ask = true } = {}) {
-  const active = activeId();
-  const pool = (ids && ids.length ? ids : meta.ids).filter((id) => id !== active && meta.names[id] != null);
-  const set = new Set(pool);
-  if (!set.size) return;
-  if (ask && !confirm(`${set.size}개 시간표를 삭제할까요? (현재 시간표는 유지됩니다)`)) return;
-  _removeSheets(set);
 }
 function renameSheet(i) {
   const id = meta.ids[i];
@@ -2123,24 +2086,21 @@ function renderTTNow() {
   const tba = [];
   let minS = 24 * 60, maxE = 0, maxDay = 4;   // default Mon–Fri; expand if a class lands later
   for (const c of timetable) {
-    const sl = (c.slots || []).filter((s) => s.day_index != null && s.start_time && s.end_time);
-    if (!sl.length) { tba.push(c); continue; }
-    for (const s of sl) {
-      const a = toMin(s.start_time), b = toMin(s.end_time);
+    const ms = timedMeetings(c);
+    if (!ms.length) { tba.push(c); continue; }
+    for (const { day, a, b } of ms) {
       if (b <= a) continue;
-      meetings.push({ c, day: s.day_index, a, b });
-      minS = Math.min(minS, a); maxE = Math.max(maxE, b); maxDay = Math.max(maxDay, s.day_index);
+      meetings.push({ c, day, a, b });
+      minS = Math.min(minS, a); maxE = Math.max(maxE, b); maxDay = Math.max(maxDay, day);
     }
   }
   // hovered search result -> ghost preview meetings (NOT part of the timetable)
   const preview = [];
   if (hoverPreview && !timetable.some((x) => classKey(x) === classKey(hoverPreview))) {
-    for (const s of (hoverPreview.slots || [])) {
-      if (s.day_index == null || !s.start_time || !s.end_time) continue;
-      const a = toMin(s.start_time), b = toMin(s.end_time);
+    for (const { day, a, b } of timedMeetings(hoverPreview)) {
       if (b <= a) continue;
-      preview.push({ day: s.day_index, a, b });
-      minS = Math.min(minS, a); maxE = Math.max(maxE, b); maxDay = Math.max(maxDay, s.day_index);
+      preview.push({ day, a, b });
+      minS = Math.min(minS, a); maxE = Math.max(maxE, b); maxDay = Math.max(maxDay, day);
     }
   }
   const hasAny = meetings.length || preview.length;
@@ -3209,14 +3169,16 @@ async function _trendWindow(i) {
   if (!_feedWindows.has(file)) {
     // Several chunks are fetched at once; one dropped request ("Failed to
     // fetch", seen on the deployed site) must not sink the whole feed.
-    let r, last;
-    for (let attempt = 0; attempt < 3; attempt++) {
+    let data, last;
+    for (let attempt = 0; attempt < 3 && !data; attempt++) {
       if (attempt) await new Promise((ok) => setTimeout(ok, 300 * attempt));
-      try { r = await fetch("data/trend/" + file); if (r.ok) break; last = new Error(`trend HTTP ${r.status}`); }
-      catch (e) { last = e; r = null; }
+      try {
+        data = await _fetchJson("data/trend/" + file, _validateTrendData,
+          { label: "trend", source: `trend ${file}` });
+      } catch (e) { last = e; }
     }
-    if (!r?.ok) throw last;
-    _feedWindows.set(file, _validateTrendData(await r.json(), `trend ${file}`));
+    if (!data) throw last;
+    _feedWindows.set(file, data);
   }
   return _feedWindows.get(file);
 }
@@ -4263,13 +4225,13 @@ function roomsIndex() {
 // meeting held in two rooms at once counts in both and names the other.
 function roomMeetings(rows) {
   const out = new Map();
-  for (const c of rows) for (const s of c.slots || []) {
-    if (s.day_index == null || !s.start_time || !s.end_time || !s.room) continue;
+  for (const c of rows) for (const { s, day, a, b } of timedMeetings(c)) {
+    if (!s.room) continue;
     const rs = s.room.split("/").map(normRoom).filter(Boolean);
     for (const r of rs) {
       if (!out.has(r.key)) out.set(r.key, { room: r, meets: [] });
-      out.get(r.key).meets.push({ c, day: s.day_index, a: toMin(s.start_time),
-        b: toMin(s.end_time), others: rs.filter((o) => o.key !== r.key).map(roomLabel) });
+      out.get(r.key).meets.push({ c, day, a, b,
+        others: rs.filter((o) => o.key !== r.key).map(roomLabel) });
     }
   }
   return out;
@@ -4709,11 +4671,8 @@ async function ensureExploreData() {
   if (_exLoading) return _exLoading;
   _exLoading = (async () => {
     try {
-      const raw = await fetch("data/explore-index.json").then((r) => {
-        if (!r.ok) throw new Error(`explore-index ${r.status}`);
-        return r.json();
-      });
-      _validateExploreData(raw);
+      const raw = await _fetchJson("data/explore-index.json", _validateExploreData,
+        { label: "explore-index" });
       const byCode = new Map();
       for (const c of raw.codes) {
         // searchable string built once: all distinct names for this code + the code itself
@@ -4723,7 +4682,6 @@ async function ensureExploreData() {
       const profById = new Map();
       raw.strings.profs.forEach((p, i) => profById.set(p.id, i));
       _EX = {
-        version: raw.version, generated: raw.generated,
         names: raw.strings.names, profs: raw.strings.profs, depts: raw.strings.depts,
         terms: raw.terms, codes: raw.codes, byCode, profById,
       };

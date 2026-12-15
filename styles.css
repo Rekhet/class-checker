@@ -13,7 +13,6 @@
   --cp-accent: #8786D8;
   --cp-accentInk: #FFFFFF;
   --cp-chipInk: #56564F;
-  --cp-grid: #E3E2DE;
   --cp-gridLine: #ECEBE7;
   --cp-drawer: #FBFBFA;
   --cp-conflict: #C8485A;
@@ -38,7 +37,6 @@
     --cp-accent: #A3A2EC;
     --cp-accentInk: #141413;
     --cp-chipInk: #CBCBC4;
-    --cp-grid: #2B2B28;
     --cp-gridLine: #262624;
     --cp-drawer: #1D1D1B;
     --cp-conflict: #E26A7D;
@@ -60,7 +58,6 @@
   --cp-accent: #A3A2EC;
   --cp-accentInk: #141413;
   --cp-chipInk: #CBCBC4;
-  --cp-grid: #2B2B28;
   --cp-gridLine: #262624;
   --cp-drawer: #1D1D1B;
   --cp-conflict: #E26A7D;
@@ -696,7 +693,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .cl-pair { flex: 1; font-size: 13px; color: var(--cp-ink); }
 .cl-conf { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase;
   padding: 1px 5px; border-radius: 4px; vertical-align: middle; }
-.cl-conf-high { background: var(--cp-warn-bg, #fde68a); color: #7c2d12; }
+.cl-conf-high { background: #fde68a; color: #7c2d12; }
 .cl-conf-low { background: var(--cp-line); color: var(--cp-muted); }
 .cl-confirm, .cl-reject { font-size: 12px; }
 
