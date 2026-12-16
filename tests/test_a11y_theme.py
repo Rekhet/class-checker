@@ -1,47 +1,11 @@
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
-
-from pathlib import Path
-
-WEB_ROOT = Path(__file__).resolve().parents[1]
+from _harness import WebTestCase
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-class KeyboardAndThemeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def _run(self, fn, **ctx) -> None:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page(**ctx)
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                fn(page)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
-
+class KeyboardAndThemeTests(WebTestCase):
     def test_result_card_opens_and_closes_by_keyboard(self) -> None:
         def steps(page):
             page.goto(self.base, wait_until="domcontentloaded")

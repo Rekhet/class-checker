@@ -1,19 +1,25 @@
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
-from pathlib import Path
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from _harness import WEB_ROOT, WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 TREND_DIR = WEB_ROOT / "data" / "trend"
 YEAR, TERM = "2026", "U000200002U000300001"
 LIVE = TREND_DIR / f"trend_{YEAR}_{TERM}.json"
+
+
+def open_term(page) -> None:
+    """Show the trend page for YEAR/TERM. The page opens on the site's default
+    semester (config.js), which moves every term."""
+    page.wait_for_function(
+        "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
+    page.select_option("#trendTerm", f"{YEAR}|{TERM}")
+    page.wait_for_function(
+        "([y, t]) => !!_trend.live && _trend.year === y && _trend.term === t",
+        arg=[YEAR, TERM], timeout=20000)
 
 
 def _decode(enc, n):
@@ -97,38 +103,14 @@ def expected_feed(hours: int, mode: str) -> list[tuple]:
     return rows
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
+class ChangeFeedTests(WebTestCase):
+    PAGE_HASH = "#trend"
 
-
-class ChangeFeedTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#trend"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def _run(self, fn) -> None:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
-                fn(page)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
+    def _run_feed(self, fn) -> None:
+        def steps(page):
+            open_term(page)
+            fn(page)
+        self._run(steps, goto=self.base)
 
     def test_feed_matches_an_independent_computation(self) -> None:
         def steps(page):
@@ -144,7 +126,7 @@ class ChangeFeedTests(unittest.TestCase):
                     with self.subTest(hours=hours, mode=mode):
                         self.assertEqual(got, expected_feed(hours, mode))
 
-        self._run(steps)
+        self._run_feed(steps)
 
     def test_a_shorter_period_is_the_head_of_a_longer_one(self) -> None:
         """The newest rows must not depend on the period chosen."""
@@ -160,7 +142,7 @@ class ChangeFeedTests(unittest.TestCase):
                         self.assertLessEqual(len(shorter), len(longer))
                         self.assertEqual(longer[:len(shorter)], shorter)
 
-        self._run(steps)
+        self._run_feed(steps)
 
     def test_more_pages_and_older_periods_render(self) -> None:
         def steps(page):
@@ -187,45 +169,32 @@ class ChangeFeedTests(unittest.TestCase):
             page.locator("#trendFeedList .tf-name").first.click()
             page.wait_for_function("() => !!_trend.key", timeout=10000)
 
-        self._run(steps)
+        self._run_feed(steps)
+
+
+class FeedRetryTests(WebTestCase):
+    PAGE_HASH = "#trend"
+
+    def test_a_dropped_archive_request_is_retried(self) -> None:
+        failed = []
+
+        def setup(page):
+            def flaky(route):
+                if route.request.url.endswith("_w003.json") and not failed:
+                    failed.append(route.request.url)
+                    route.abort("failed")          # the first attempt drops
+                else:
+                    route.continue_()
+            page.route(f"**/data/trend/trend_{YEAR}_{TERM}_w0*.json", flaky)
+
+        def steps(page):
+            open_term(page)
+            return page.evaluate("async () => (await feedData(0)).t.length")
+
+        passes = self._run(steps, goto=self.base, setup=setup)
+        self.assertEqual(len(failed), 1)
+        self.assertGreater(passes, 4000)
 
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class FeedRetryTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#trend"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def test_a_dropped_archive_request_is_retried(self) -> None:
-        failed = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-
-                def flaky(route):
-                    if route.request.url.endswith("_w003.json") and not failed:
-                        failed.append(route.request.url)
-                        route.abort("failed")          # the first attempt drops
-                    else:
-                        route.continue_()
-                page.route("**/data/trend/*_w0*.json", flaky)
-                page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_function(
-                    "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
-                passes = page.evaluate("async () => (await feedData(0)).t.length")
-            finally:
-                browser.close()
-        self.assertEqual(len(failed), 1)
-        self.assertGreater(passes, 4000)

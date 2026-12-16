@@ -1,15 +1,9 @@
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from _harness import WebTestCase
 
-
-WEB_ROOT = Path(__file__).resolve().parents[1]
 
 ROWS = """() => [...document.querySelectorAll('#gradMajorList .gm-row')].map((r) => {
   const q = (s) => r.querySelector(s).getBoundingClientRect();
@@ -20,38 +14,15 @@ ROWS = """() => [...document.querySelectorAll('#gradMajorList .gm-row')].map((r)
 })"""
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
+class GradLayoutTests(WebTestCase):
+    PAGE_HASH = "#grad"
 
-
-class GradLayoutTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#grad"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-
-    def _run(self, width, steps) -> None:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page(viewport={"width": width, "height": 800})
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(self.base, wait_until="domcontentloaded")
-                page.wait_for_selector("#gradMajorList .gm-row", timeout=20000)
-                page.wait_for_timeout(300)
-                steps(page)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
+    def _run_width(self, width, steps) -> None:
+        def wrapped(page):
+            page.wait_for_selector("#gradMajorList .gm-row", timeout=20000)
+            page.wait_for_timeout(300)
+            steps(page)
+        self._run(wrapped, goto=self.base, viewport={"width": width, "height": 800})
 
     def assertOneLine(self, r) -> None:
         self.assertFalse(r["stack"])
@@ -70,7 +41,7 @@ class GradLayoutTests(unittest.TestCase):
             self.assertTrue(rows)
             for r in rows:
                 self.assertOneLine(r)
-        self._run(1280, steps)
+        self._run_width(1280, steps)
 
     def test_narrow_rows_stack_without_page_overflow(self) -> None:
         def steps(page):
@@ -82,7 +53,7 @@ class GradLayoutTests(unittest.TestCase):
                     self.assertStacked(r)
                 else:
                     self.assertOneLine(r)
-        self._run(320, steps)
+        self._run_width(320, steps)
 
     def test_rows_fit_after_fonts_are_ready(self) -> None:
         def steps(page):
@@ -91,7 +62,7 @@ class GradLayoutTests(unittest.TestCase):
             self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
             for r in page.evaluate(ROWS):
                 self.assertStacked(r) if r["stack"] else self.assertOneLine(r)
-        self._run(320, steps)
+        self._run_width(320, steps)
 
     def test_stack_follows_the_width_both_ways(self) -> None:
         def steps(page):
@@ -103,7 +74,7 @@ class GradLayoutTests(unittest.TestCase):
             page.set_viewport_size({"width": 320, "height": 800})
             page.wait_for_timeout(500)
             self.assertTrue(any(r["stack"] for r in page.evaluate(ROWS)))
-        self._run(320, steps)
+        self._run_width(320, steps)
 
 
 if __name__ == "__main__":

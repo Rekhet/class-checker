@@ -13,29 +13,30 @@ and the diff of tests/golden/grad_audit.json is the review.
 """
 from __future__ import annotations
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
-import threading
 import unittest
 
-from playwright.sync_api import sync_playwright
+from _harness import WebTestCase
 
 
-WEB_ROOT = Path(__file__).resolve().parents[1]
 GOLDEN = Path(__file__).resolve().parent / "golden" / "grad_audit.json"
 
 AUDIT_ALL = """
 async () => {
-  // Transcripts come from the newest year's catalog so they do not depend on
-  // which past terms happen to be exported.
+  // Transcripts come from the newest year whose terms are all past: its
+  // catalog no longer changes, so only code changes move the snapshot. The
+  // base year moves once a year; regenerate the snapshot then.
   const idx = await _loadGradIndex();
   const areaCodes = await _loadAreaCodes();
   const codeEquiv = await _loadCodeEquiv();
   const di = await dataIndex();
-  const year = di.terms.map((t) => t.year).sort().reverse()[0];
+  const years = [...new Set(di.terms.map((t) => t.year))];
+  const year = years.filter((y) => di.terms.every((t) => t.year !== y || t.status === "past"))
+    .sort().reverse()[0];
+  if (!year) throw new Error("no year with every term past in data/classes/index.json"
+    + " (export it with YEAR/SEM set)");
   const catalog = (await Promise.all(di.terms.filter((t) => t.year === year)
     .map((t) => termRows(t.year, t.term)))).flat();
   const byCode = new Map();
@@ -109,38 +110,14 @@ async () => {
 """
 
 
-class _Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-class GraduationAuditGoldenTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        handler = partial(_Quiet, directory=str(WEB_ROOT))
-        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
-        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
-        cls.base = f"http://127.0.0.1:{cls.server.server_port}/index.html#grad"
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
+class GraduationAuditGoldenTests(WebTestCase):
+    PAGE_HASH = "#grad"
 
     def _audit(self) -> dict:
-        errors: list[str] = []
-        with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True)
-            try:
-                page = browser.new_page()
-                page.on("pageerror", lambda e: errors.append(str(e)))
-                page.goto(self.base, wait_until="networkidle")
-                page.wait_for_function("() => typeof _gradAuditBlock === 'function'")
-                result = page.evaluate(AUDIT_ALL)
-            finally:
-                browser.close()
-        self.assertEqual(errors, [])
-        return result
+        def steps(page):
+            page.wait_for_function("() => typeof _gradAuditBlock === 'function'")
+            return page.evaluate(AUDIT_ALL)
+        return self._run(steps, goto=self.base, wait_until="networkidle")
 
     def test_audit_matches_the_golden_snapshot(self) -> None:
         result = self._audit()
