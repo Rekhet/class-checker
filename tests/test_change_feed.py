@@ -14,8 +14,11 @@ LIVE = TREND_DIR / f"trend_{YEAR}_{TERM}.json"
 def open_term(page) -> None:
     """Show the trend page for YEAR/TERM. The page opens on the site's default
     semester (config.js), which moves every term."""
+    # the default semester may have no trend yet (an upcoming term), so wait for
+    # the term list rather than for a loaded series
     page.wait_for_function(
-        "() => typeof _trend !== 'undefined' && !!_trend.live", timeout=20000)
+        "(v) => [...(document.querySelector('#trendTerm')?.options || [])]"
+        ".some((o) => o.value === v)", arg=f"{YEAR}|{TERM}", timeout=20000)
     page.select_option("#trendTerm", f"{YEAR}|{TERM}")
     page.wait_for_function(
         "([y, t]) => !!_trend.live && _trend.year === y && _trend.term === t",
