@@ -49,10 +49,12 @@ class JsonBoundaryValidationTests(WebTestCase):
             page.select_option("#year", "2026")
             page.select_option("#term", "U000200002U000300001")
             page.click("#searchForm button[type=submit]")
+            # a malformed term file is a load failure, not an empty term (10-30 UX-01)
             page.wait_for_function(
-                "() => document.querySelector('#resultCount')?.textContent.includes('0 / 0건 검색됨')",
+                "() => document.querySelector('#resultCount')?.textContent.includes('불러오지 못했습니다')",
                 timeout=10000,
             )
+            self.assertTrue(page.is_visible("#retrySearch"))
 
         self._run(steps, goto=self.base, setup=setup)
 
@@ -178,8 +180,14 @@ class JsonBoundaryValidationTests(WebTestCase):
                 timeout=10000,
             )
             grad_text = page.locator("#gradBody").text_content() or ""
-            self.assertIn("간호학과", grad_text)
+            # a first visit asks for a major instead of guessing one (10-30 UX-12)
+            self.assertIn("주전공과 학번을 선택하면 계산합니다", grad_text)
             self.assertNotIn("졸업요건 데이터를 불러오지 못했습니다.", grad_text)
+            page.locator(".gm-major").first.select_option("간호학과")
+            page.wait_for_function(
+                "() => (document.querySelector('#gradBody')?.textContent || '').includes('간호학과')",
+                timeout=10000,
+            )
 
         self._run(steps)
 

@@ -635,13 +635,27 @@ function _validateTimeStats(raw, source = "time statistics") {
 // so search/vocab work identically with or without it.
 let _dataIndex = null;
 const _termData = new Map();   // "year|term" -> [class rows]
+// A failed load is not an empty catalog: nothing is cached, the failure is
+// remembered (_indexFailed / _failedTerms) and the next call retries.
+let _indexFailed = false;
+const _failedTerms = new Set();   // "year|term" whose class file did not load
 async function dataIndex() {
   if (!_dataIndex) {
-    _dataIndex = await _cachedJson("classIndex", "data/classes/index.json", _validateClassIndex, {
-      label: "class index", fallback: _emptyClassIndex, log: "error",
-    });
+    try {
+      _dataIndex = await _fetchJson("data/classes/index.json", _validateClassIndex,
+        { label: "class index" });
+      _indexFailed = false;
+    } catch (e) {
+      console.error(`class index rejected: ${e.message}`);
+      _indexFailed = true;
+      return _emptyClassIndex();
+    }
   }
   return _dataIndex;
+}
+// did any class file the given (year|term) keys need fail to load?
+function catalogUnavailable(semKeys) {
+  return _indexFailed || semKeys.some((k) => _failedTerms.has(k));
 }
 async function termRows(year, term) {
   const key = `${year}|${term}`;
@@ -656,8 +670,11 @@ async function termRows(year, term) {
       try {
         rows = await _fetchJson("data/classes/" + meta.file, _validateClassRows,
           { label: `term ${meta.file}`, source: `term ${meta.file}` });
+        _failedTerms.delete(key);
       } catch (e) {
         console.warn(`${e.message} — skipped`);
+        _failedTerms.add(key);
+        return [];                // not cached: the next search retries this term
       }
     }
     _termData.set(key, rows);
@@ -990,6 +1007,7 @@ function buildFilters() {
     el("label", {}, cancel, " 취소여석만")));
   form.append(adv);
 
+  form.append(el("p", { id: "filterPending", className: "scope-note", role: "status" }));
   form.append(el("button", { type: "submit", className: "primary" }, "검색 Search"));
 }
 // multi-select chip row: click toggles .on; currentFilters reads the selected set
@@ -999,8 +1017,10 @@ function fillChips(containerId, tokens, labelOf = (t) => t) {
   tokens.forEach((t) => {
     const chip = el("span", { className: "chip-tog", "aria-pressed": "false" }, labelOf(t));
     chip.dataset.value = t;
-    chip.addEventListener("click", () =>
-      chip.setAttribute("aria-pressed", String(chip.classList.toggle("on"))));
+    chip.addEventListener("click", () => {
+      chip.setAttribute("aria-pressed", String(chip.classList.toggle("on")));
+      chip.dispatchEvent(new Event("change", { bubbles: true }));   // -> updateFilterPending
+    });
     activatable(chip);
     box.append(chip);
   });
@@ -1008,9 +1028,17 @@ function fillChips(containerId, tokens, labelOf = (t) => t) {
 // smooth open/close of the advanced filters. A forced reflow commits the start
 // value so the max-height transition runs; once open, the clamp is dropped
 // (.open -> max-height:none) so the content can reflow (e.g. chips wrapping).
+// conditions edited since the last search: the results still show the old scope
+function updateFilterPending() {
+  const dirty = !!lastFilters && JSON.stringify(currentFilters()) !== JSON.stringify(lastFilters);
+  if ($("#filterPending")) $("#filterPending").textContent = dirty
+    ? "바꾼 조건은 아직 적용되지 않았습니다. 검색을 눌러 반영하세요." : "";
+  $("#filterToggle")?.classList.toggle("pending", dirty);
+}
 function setAdvancedOpen(open) {
   const adv = $("#advFilters"); if (!adv) return;
   $("#filterToggle").textContent = open ? "간단히" : "상세 검색";
+  $("#filterToggle").setAttribute("aria-expanded", String(open));
   if (open) {
     adv.classList.add("open");
     adv.style.maxHeight = "0px";
@@ -1050,10 +1078,13 @@ function fillSelects() {
     ADMIN_TERMS.forEach((t) => sel.append(el("option", { value: t.code }, t.label)));
   }
   const md = $("#mDay");
+  md.append(el("option", { value: "" }, "요일 미정"));
   DAYS.forEach((d, i) => md.append(el("option", { value: i }, `${d} ${DAY_EN[i]}`)));
 }
 
 function _fillYearTermSelects(yearSel, termSel, items) {
+  for (const sel of [yearSel, termSel])          // keep only the "전체" placeholder
+    for (const o of [...sel.options]) if (o.value) o.remove();
   [...new Set(items.map((x) => x.year))].sort().reverse()
     .forEach((y) => yearSel.append(el("option", { value: y }, y)));
   const seen = new Set();
@@ -1227,6 +1258,11 @@ function currentFilters() {
 
 async function doSearch(e) {
   if (e) e.preventDefault();
+  if (_indexFailed) {                 // the first load failed: retry it and refill the filters
+    await dataIndex();
+    if (!_indexFailed) await Promise.all([loadTerms(), loadDepartments(),
+      loadClassifications(), loadGrades(), loadGradings()]);
+  }
   searchOffset = 0;
   lastFilters = currentFilters();
   $("#resultCount").textContent = "검색 중…";
@@ -1235,12 +1271,18 @@ async function doSearch(e) {
   renderResults(data.classes, false);
   updateResultMeta();
   updateScope();
+  updateFilterPending();
 }
 
 // header scope line: "2026 여름학기 · 357개 강좌" for the searched year/term
 function updateScope() {
   const info = $("#scopeInfo"); if (!info || !_dataIndex) return;
-  const y = $("#year")?.value, t = $("#term")?.value, terms = _dataIndex.terms;
+  const y = lastFilters ? lastFilters.year : $("#year")?.value;
+  const t = lastFilters ? lastFilters.term : $("#term")?.value, terms = _dataIndex.terms;
+  if (lastFilters && (!y || !t)) {
+    info.textContent = `${y || "전체 연도"} · ${t ? (SEMESTER_LABEL[t] || t) : "전체 학기"}`;
+    return;
+  }
   let m;
   if (y && t) m = terms.find((x) => x.year === y && x.term === t);
   else if (t) m = terms.find((x) => x.term === t);
@@ -1259,6 +1301,17 @@ async function loadMore() {
 function updateResultMeta() {
   const loaded = lastResults.length;
   $("#resultCount").textContent = `${loaded} / ${searchTotal}건 검색됨`;
+  const f = lastFilters;
+  const failed = [..._failedTerms].some((key) => {
+    const [y, t] = key.split("|");
+    return f && (!f.year || f.year === y) && (!f.term || f.term === t);
+  });
+  const unavailable = _indexFailed || failed;
+  if (unavailable) $("#resultCount").textContent = loaded
+    ? `${loaded}건 표시 · 일부 학기 자료를 불러오지 못했습니다`
+    : "강좌 자료를 불러오지 못했습니다";
+  $("#retrySearch")?.classList.toggle("hidden", !unavailable);
+  for (const id of ["expXlsx", "expCsv"]) if ($("#" + id)) $("#" + id).disabled = unavailable || !f;
   $("#loadMore").classList.toggle("hidden", loaded >= searchTotal);
   $("#shareSearch")?.classList.toggle("hidden", lastFilters === null);
 }
@@ -1301,7 +1354,7 @@ function renderResults(classes, append = false) {
       if (Number.isFinite(cart) && Number.isFinite(quota) && quota > 0)
         seats += ` · 경쟁률 ${(cart / quota).toFixed(2)}:1 (${c.cart}/${c.quota})`;
     }
-    const card = el("li", { className: "rcard" });
+    const card = el("li", { className: "rcard", "data-class-key": classKey(c) });
     card.addEventListener("click", () => openDetail(c));        // open the detail drawer
     activatable(card, `${c.name} ${c.professor || ""} 상세 보기`);
     card.addEventListener("mouseenter", () => startHoverPreview(c));
@@ -1504,20 +1557,22 @@ function renameSheet(i) {
 // into ONE rebuild instead of O(n²) rebuilds.
 const renderSheets = _rafCoalesce(renderSheetsNow);
 function _buildTab(id, i) {               // one tab node (metadata-only)
-  const tab = el("div", {
-    className: "tt-sheet" + (i === meta.active ? " active" : ""),
-    title: i === meta.active ? "클릭하여 이름 변경" : "클릭하여 전환",
-    onclick: () => (i === meta.active ? renameSheet(i) : switchSheet(i)),
+  const active = i === meta.active, name = meta.names[id] || "시간표";
+  const main = el("button", {
+    type: "button", className: "tt-sheet-main",
+    title: active ? "지금 보고 있는 시간표" : "이 시간표로 전환",
+    onclick: () => { if (!active) switchSheet(i); },
   },
-    el("span", {}, meta.names[id] || "시간표"),
+    el("span", {}, name),
     el("span", { className: "sheet-count" }, String(meta.counts[id] ?? 0)));
+  if (active) main.setAttribute("aria-current", "true");
   const chg = _sheetChanges[id];
-  if (chg) tab.append(el("span", { className: "sheet-chg", title: `변경 ${chg.chg.length + chg.rm.length}건` }, "●"));
-  if (i === meta.active) tab.append(el("span", { className: "sheet-pen", title: "이름 변경" }, "✎"));
-  tab.append(el("span", {
-    className: "sheet-x", title: "삭제",
-    onclick: (e) => { e.stopPropagation(); deleteSheet(i); },
-  }, "×"));
+  if (chg) main.append(el("span", { className: "sheet-chg", title: `변경 ${chg.chg.length + chg.rm.length}건` }, "●"));
+  const tab = el("div", { className: "tt-sheet" + (active ? " active" : "") }, main);
+  if (active) tab.append(el("button", { type: "button", className: "sheet-pen",
+    title: "이름 변경", "aria-label": `${name} 이름 변경`, onclick: () => renameSheet(i) }, "✎"));
+  tab.append(el("button", { type: "button", className: "sheet-x",
+    title: "삭제", "aria-label": `${name} 삭제`, onclick: () => deleteSheet(i) }, "×"));
   return tab;
 }
 // past SHEET_TAB_LIMIT a tab strip is unusable + huge — switch to a compact picker
@@ -1572,7 +1627,7 @@ function renderSheetsNow() {
     .filter((x) => meta.sems[x.id] === meta.cur);    // only sheets of the current semester
   if (group.length > SHEET_TAB_LIMIT) box.append(_buildSheetPicker(group));
   else group.forEach(({ id, i }) => box.append(_buildTab(id, i)));
-  box.append(el("div", { className: "tt-sheet add", title: "시간표 추가", onclick: addSheet }, "＋ 시간표 추가"));
+  box.append(el("button", { type: "button", className: "tt-sheet add", title: "시간표 추가", onclick: addSheet }, "＋ 시간표 추가"));
   box.append(_buildSemToggle());
   updateHero();
 }
@@ -1591,7 +1646,7 @@ function updateHero() {
 }
 
 function _commitTT() {
-  saveTT(); renderSheets(); renderTT(); refreshCardStates();
+  saveTT(); renderSheets(); renderTT(); refreshCardStates(); updateJumpButtons();
   if (detailClass) renderDetail();
 }
 
@@ -1611,6 +1666,33 @@ function addToTT(c) {
   pushUndo();
   timetable.push(entryFrom(c));
   _commitTT();
+  if (stackedLayout() && !c.manual)
+    showToast(`${meta.names[activeId()] || "시간표"}에 담았습니다`, { label: "시간표 보기", onClick: jumpToTimetable });
+}
+// narrow screens stack the timetable under the search panel (styles: max-width 1040px)
+function stackedLayout() { return window.matchMedia?.("(max-width: 1040px)").matches; }
+let _searchScrollY = null;
+function jumpToTimetable() {
+  _searchScrollY = window.scrollY;
+  updateJumpButtons();        // show '검색으로 돌아가기' first: scroll anchoring would push it off-screen
+  $(".panel.timetable")?.scrollIntoView({ block: "start" });
+  $("#activeName")?.focus({ preventScroll: true });
+}
+function backToSearch() {
+  window.scrollTo(0, _searchScrollY ?? 0);
+  _searchScrollY = null;
+  $("#name")?.focus({ preventScroll: true });
+  updateJumpButtons();
+}
+// '내 시간표 보기' floats while the search panel is on screen; '검색으로 돌아가기' sits
+// at the top of the timetable after a jump
+function updateJumpButtons() {
+  const show = $("#showTimetable"), back = $("#backToSearch");
+  if (!show || !back) return;
+  const narrow = stackedLayout(), tt = $(".panel.timetable");
+  const ttVisible = tt && tt.getBoundingClientRect().top < window.innerHeight * 0.6;
+  show.hidden = !narrow || ttVisible || !timetable.length;
+  back.hidden = !narrow || _searchScrollY == null;
 }
 
 // a manual entry isn't in the catalog; give it a unique key and the manual flag
@@ -1620,6 +1702,17 @@ function addManual(e) {
   const name = $("#mName").value.trim();
   if (!name) return;
   const di = $("#mDay").value, st = $("#mStart").value, en = $("#mEnd").value;
+  const error = $("#manualError");
+  error.textContent = "";
+  if ((di !== "" || st || en) && !(di !== "" && st && en)) {
+    error.textContent = "요일·시작·종료를 모두 입력하거나 모두 비워 시간미정으로 추가하세요.";
+    return;                                   // the form keeps what was typed
+  }
+  if (st && en <= st) {
+    error.textContent = "종료 시간은 시작 시간보다 늦어야 합니다.";
+    $("#mEnd").focus();
+    return;
+  }
   const slots = (di !== "" && st && en)
     ? [{ day_index: Number(di), period: Math.max(0, +st.slice(0, 2) - 8),
          start_time: st, end_time: en }]
@@ -1777,6 +1870,8 @@ async function reconcileAll() {
   let cur;
   try { cur = new Map((await lookupLocal(keys)).map((c) => [classKey(c), c])); }
   catch { return; }                       // offline: keep saved copies + existing flags
+  // a term file that failed to load must not mark its saved classes as cancelled
+  if (catalogUnavailable(keys.map(([y, t]) => `${y}|${t}`))) return;
   const next = {};
   ids.forEach((id, i) => {
     const { changed, chg, rm } = _reconcileClasses(lists[i], cur);
@@ -1834,9 +1929,17 @@ function cancelHoverPreview() {
 
 // ---------- course detail drawer ----------
 let detailClass = null;
-let _detailReturnFocus = null;
+let _detailReturnFocus = null, _detailReturnKey = null;
+function detailFocusables(drawer) {
+  return [...drawer.querySelectorAll("button, a[href], input, select, textarea, [tabindex]")]
+    .filter((node) => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length);
+}
 async function openDetail(c) {
-  if (!detailClass) _detailReturnFocus = document.activeElement;
+  if (!detailClass) {
+    _detailReturnFocus = document.activeElement;
+    // results re-render on 담기/찜, so remember the card by key, not just the node
+    _detailReturnKey = _detailReturnFocus?.closest?.("[data-class-key]")?.dataset.classKey || null;
+  }
   let full = c;
   // a timetable entry is a trimmed snapshot — pull the full catalog row for the
   // detail fields (seats, grade, classification) if they're missing.
@@ -1856,6 +1959,13 @@ async function openDetail(c) {
   drawer.setAttribute("aria-modal", "true");
   drawer.setAttribute("aria-labelledby", "detailTitle");
   drawer.classList.remove("hidden");
+  drawer.onkeydown = (event) => {             // keep Tab inside the dialog
+    if (event.key !== "Tab") return;
+    const nodes = detailFocusables(drawer);
+    const first = nodes[0], last = nodes[nodes.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  };
   drawer.querySelector(".d-close")?.focus();
 }
 function closeDetail(resetHash = true) {
@@ -1866,8 +1976,19 @@ function closeDetail(resetHash = true) {
   $("#detailOverlay").classList.add("hidden");
   $("#detailDrawer").classList.add("hidden");
   $("#detailDrawer").replaceChildren();
-  if (wasOpen && _detailReturnFocus?.isConnected) _detailReturnFocus.focus();
-  _detailReturnFocus = null;
+  const opener = _detailReturnFocus, key = _detailReturnKey;
+  const restore = () => {
+    const target = opener?.isConnected ? opener
+      : [...document.querySelectorAll("#results [data-class-key]")]
+        .find((node) => node.dataset.classKey === key) || null;   // the card itself is focusable
+    target?.focus({ preventScroll: true });
+  };
+  if (wasOpen) {
+    restore();
+    // a 담기 inside the drawer queues a results repaint for the next frame
+    requestAnimationFrame(() => { if (!detailClass && document.activeElement === document.body) restore(); });
+  }
+  _detailReturnFocus = null; _detailReturnKey = null;
 }
 // ---------- syllabus attachments (drawer group) ----------
 const SYLLABUS_DL = "https://shine.snu.ac.kr/com/download/noflt/downloadWebFile.action";
@@ -1939,7 +2060,16 @@ function syllabusBlock(c) {
 
 function renderDetail() {
   const c = detailClass; if (!c) return;
-  const drawer = $("#detailDrawer"); drawer.replaceChildren();
+  const drawer = $("#detailDrawer");
+  // re-rendering (after 담기/빼기) must not drop keyboard focus out of the dialog
+  const nodes = drawer.contains(document.activeElement) ? detailFocusables(drawer) : [];
+  const focusAt = nodes.indexOf(document.activeElement);
+  queueMicrotask(() => {
+    if (focusAt < 0 || !detailClass) return;
+    const again = detailFocusables(drawer);
+    again[Math.min(focusAt, again.length - 1)]?.focus({ preventScroll: true });
+  });
+  drawer.replaceChildren();
   const added = timetable.some((x) => classKey(x) === classKey(c));
   const conflict = !added && overlapsBusy(c, timetableBusy());
 
@@ -2364,6 +2494,8 @@ async function resolveEntries(arr) {
   try {
     cur = new Map((await lookupLocal(refs.map((c) => [c.year, c.term, c.sbjt_cd, c.lt_no])))
       .map((c) => [classKey(c), c]));
+    // restoring while a term file is unreachable would drop its classes as "cancelled"
+    if (refs.length && catalogUnavailable(refs.map(semKey))) throw new Error("catalog unavailable");
   } catch { alert("강좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."); return null; }
   const entries = [], dropped = [];
   for (const c of valid) {                  // preserve original order
@@ -3439,11 +3571,13 @@ function _gradTrackOf(spec, entry, list) {
 function _gradResolveList(idx, majors) {
   const dept = majors.filter((m) => !_gradIsInter(m));     // 주/복수/부전공 = 일반학과만
   const inter = majors.filter((m) => _gradIsInter(m));     // 연합·연계전공 슬롯 = interdept만
-  let list = Array.isArray(_gradState.list) ? _gradState.list.filter((e) => majors.includes(e.major)) : [];
+  let list = Array.isArray(_gradState.list)
+    ? _gradState.list.filter((e) => majors.includes(e.major) || (e.type === "main" && !e.major)) : [];
   // 슬롯-풀 정합: union 항목은 반드시 interdept, 그 외(main/double/minor)는 일반학과
-  list = list.filter((e) => e.type === "union" ? inter.includes(e.major) : dept.includes(e.major));
+  list = list.filter((e) => e.type === "union" ? inter.includes(e.major)
+    : dept.includes(e.major) || (e.type === "main" && !e.major));
   if (!list.some((e) => e.type === "main"))
-    list.unshift({ type: "main", major: dept[0], year: _gradYears(idx, dept[0])[0] });
+    list.unshift({ type: "main", major: "", year: "" });   // ask, never guess a major
   // exactly one main: extra mains -> drop
   let seenMain = false;
   list = list.filter((e) => e.type !== "main" || (!seenMain && (seenMain = true)));
@@ -3461,10 +3595,12 @@ function _renderGradList(idx, majors, okByIdx) {
     const years = _gradYears(idx, e.major);
     const mSel = el("select", { className: "gm-major",
       onchange: (ev) => { e.major = ev.target.value; e.year = _gradYears(idx, e.major)[0]; save(); } },
+      el("option", { value: "" }, "전공 선택"),
       ...pool.map((m) => el("option", { value: m }, m)));
     mSel.value = e.major;
-    const ySel = el("select", { className: "gm-year",
+    const ySel = el("select", { className: "gm-year", disabled: !e.major,
       onchange: (ev) => { e.year = ev.target.value; save(); } },
+      ...(e.major ? [] : [el("option", { value: "" }, "학번")]),
       ...years.map((y) => el("option", { value: y }, `${y}학번`)));
     ySel.value = String(e.year);
     const met = okByIdx[i];
@@ -3588,7 +3724,9 @@ async function renderGrad() {
     okByIdx[i] = r.ok; blocks.push(r.node);
   }
   _renderGradList(idx, majors, okByIdx);
-  host.replaceChildren(...(blocks.length ? blocks : [el("div", { className: "grad-note" }, "전공을 추가하세요.")]));
+  const noMajor = _gradState.list.some((e) => e.type === "main" && !e.major);
+  host.replaceChildren(...(blocks.length ? blocks : [el("div", { className: "grad-note" },
+    noMajor ? "주전공과 학번을 선택하면 계산합니다." : "전공을 추가하세요.")]));
 }
 function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, areaCodes, codeEquiv) {
   const canon = (c) => (codeEquiv || {})[c] || c;   // 코드 개편 정규화: 동일교과목은 같은 canonical로
@@ -4096,10 +4234,12 @@ function renderWatchList() {
     : "사이트가 열려 있는 동안 10분마다 확인합니다. 브라우저 알림이 꺼져 있어 화면 안에만 표시됩니다.";
 }
 let _toastTimer = 0;
-function showToast(text) {
+function showToast(text, action) {
   let t = $("#toast");
   if (!t) { t = el("div", { id: "toast", className: "toast", role: "status", "aria-live": "polite" }); document.body.append(t); }
-  t.textContent = text;
+  t.replaceChildren(text);
+  if (action) t.append(el("button", { type: "button", className: "toast-act",
+    onclick: () => { t.classList.remove("show"); action.onClick(); } }, action.label));
   t.classList.add("show");
   clearTimeout(_toastTimer);
   _toastTimer = setTimeout(() => t.classList.remove("show"), 6000);
@@ -4560,6 +4700,8 @@ function init() {
   renderTTNow();
   reconcileAll();                             // async: refresh all sheets vs latest catalog
   $("#searchForm").addEventListener("submit", doSearch);
+  $("#searchForm").addEventListener("change", updateFilterPending);
+  $("#searchForm").addEventListener("input", updateFilterPending);
   $("#filterToggle").addEventListener("click", () =>
     setAdvancedOpen(!$("#advFilters").classList.contains("open")));
   $("#year").addEventListener("change", updateScope);
@@ -4614,6 +4756,11 @@ function init() {
   $("#shareSearch")?.addEventListener("click", (e) => {
     if (lastFilters) copyLink(shareUrl(searchHash(lastFilters)), e.currentTarget);
   });
+  $("#retrySearch")?.addEventListener("click", doSearch);
+  $("#showTimetable")?.addEventListener("click", jumpToTimetable);
+  $("#backToSearch")?.addEventListener("click", backToSearch);
+  window.addEventListener("scroll", () => requestAnimationFrame(updateJumpButtons), { passive: true });
+  window.addEventListener("resize", updateJumpButtons);
   $("#expXlsx").addEventListener("click", () => exportSearch("xlsx"));
   $("#expCsv").addEventListener("click", () => exportSearch("csv"));
   $("#ttPng").addEventListener("click", exportTTPng);
