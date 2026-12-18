@@ -899,7 +899,28 @@ function migrateSemesters() {
     const a = activeId();
     meta.cur = (a != null && meta.sems[a]) || def;
   }
+  _isolateSemester();
   _saveMeta();
+}
+// Sheets are per semester: the open sheet always belongs to meta.cur, or none is open.
+// Returns true when the open sheet changed.
+function _isolateSemester() {
+  const a = activeId();
+  if (a != null && meta.sems[a] === meta.cur) return false;
+  const idx = meta.ids.findIndex((id) => meta.sems[id] === meta.cur);
+  if (idx === meta.active) return false;
+  meta.active = idx;                              // -1 when this semester has no sheet
+  timetable = idx >= 0 ? _loadSheet(activeId()) : [];
+  return true;
+}
+// semesters other than the current one that have sheets: [[key, count]], newest first
+function _otherSemesterSheets() {
+  const n = new Map();
+  for (const id of meta.ids) {
+    const k = meta.sems[id];
+    if (k && k !== meta.cur) n.set(k, (n.get(k) || 0) + 1);
+  }
+  return [...n].sort((a, b) => semRankKey(b[0]) - semRankKey(a[0]));
 }
 function colorFor(c) {
   let h = 0; const k = classKey(c);
@@ -1053,6 +1074,7 @@ async function loadTerms() {
   if (ct && $("#term")) $("#term").value = ct;
   updateScope();
   renderSheets();                           // re-render now that sems/cur are known
+  renderTT(); refreshCardStates(); updateUndoButtons();
 }
 
 // config.js: map a friendly term default (1학기 / spring / code) to a term code
@@ -1380,11 +1402,13 @@ function initSheets() {
   try {
     const m = _validateSheetMeta(JSON.parse(localStorage.getItem(META_KEY)));
     if (m && m.ids.length) {
-      meta = { active: Math.min(Math.max(0, m.active | 0), m.ids.length - 1),
+      // -1 = the current semester has no sheet; clamping it to 0 would open another
+      // semester's sheet after a reload (2026-12-17 usability test)
+      meta = { active: m.active === -1 ? -1 : Math.min(Math.max(0, m.active | 0), m.ids.length - 1),
                ids: m.ids, names: m.names || {}, counts: m.counts || {}, seen: m.seen || {},
                nextId: m.nextId || (m.ids.reduce((mx, x) => (x > mx ? x : mx), 0) + 1),
                cur: m.cur || null, sems: m.sems || {} };
-      return _loadSheet(activeId());
+      return meta.active < 0 ? [] : _loadSheet(activeId());
     }
   } catch { /* fall through to migrate */ }
   // migrate v1 (all sheets in one key) or the legacy single timetable -> per-sheet
@@ -1557,8 +1581,8 @@ function renderSheetsNow() {
 function updateHero() {
   const id = activeId();
   if (id == null) {
-    if ($("#activeName")) $("#activeName").textContent = "시간표 없음";
-    if ($("#activeSub")) $("#activeSub").textContent = "＋ 시간표 추가로 시작하세요";
+    if ($("#activeName")) $("#activeName").textContent = `${semLabel(meta.cur)} 시간표 없음`;
+    if ($("#activeSub")) $("#activeSub").textContent = "＋ 시간표 추가로 만들거나 강좌를 담으면 생깁니다";
     return;
   }
   const n = meta.counts[id] ?? (timetable ? timetable.length : 0);
@@ -1572,15 +1596,18 @@ function _commitTT() {
 }
 
 function addToTT(c) {
+  // Sheets are per semester: a class from another semester switches to (or creates)
+  // that semester's sheet instead of being mixed into this one.
+  if (!c.manual && c.year && semKey(c) !== meta.cur) {
+    switchSemester(semKey(c));
+    showToast(`${semLabel(meta.cur)} 시간표로 전환해 담았습니다`);
+  }
   if (meta.active < 0) addSheet();          // empty group: create "시간표 1" under the current semester
   if (timetable.some((x) => classKey(x) === classKey(c))) return;
   if ($("#blockOverlap")?.checked && overlapsBusy(c, timetableBusy())) {
     alert("이미 추가된 강좌와 시간이 겹쳐 추가하지 않았습니다.");
     return;
   }
-  const sheetSem = meta.sems[activeId()];   // semester this timetable belongs to
-  if (sheetSem && semKey(c) !== sheetSem &&
-      !confirm(`이 강좌는 ${semLabel(sheetSem)} 강좌가 아닙니다. 추가할까요?`)) return;
   pushUndo();
   timetable.push(entryFrom(c));
   _commitTT();
@@ -1621,7 +1648,13 @@ function clearTT() {
 }
 const refreshCardStates = _rafCoalesce(refreshCardStatesNow);
 function refreshCardStatesNow() {
+  // re-rendering rebuilds the list; keep the user where they were (찜/담기 on the
+  // 41st card must not jump back to the top)
+  const ul = $("#results");
+  const top = ul ? ul.scrollTop : 0, pageY = window.scrollY;
   if (lastResults.length) renderResults(lastResults);
+  if (ul) ul.scrollTop = top;
+  if (window.scrollY !== pageY) window.scrollTo(window.scrollX, pageY);
   renderWishlist();
 }
 
@@ -2124,10 +2157,19 @@ function renderTTNow() {
   // body wrapper hosts the empty-state overlay over the grid
   const bodyWrap = el("div", {}); bodyWrap.style.position = "relative";
   bodyWrap.append(ttx);
-  if (!hasAny)
+  if (!hasAny) {
+    const noSheet = activeId() == null;
+    const others = noSheet ? _otherSemesterSheets() : [];
     bodyWrap.append(el("div", { className: "tt-empty-overlay" },
-      el("div", { className: "eo-t" }, "담은 강좌가 없습니다"),
-      el("div", { className: "eo-s" }, "왼쪽에서 검색해 시간표를 채워보세요")));
+      el("div", { className: "eo-t" },
+        noSheet ? `${semLabel(meta.cur)} 시간표가 없습니다` : "담은 강좌가 없습니다"),
+      el("div", { className: "eo-s" }, noSheet
+        ? "시간표는 학기별로 따로 저장됩니다. 강좌를 담으면 이 학기 시간표가 만들어집니다."
+        : "검색해서 시간표를 채워보세요"),
+      ...(others.length ? [el("div", { className: "eo-others" },
+        ...others.map(([k, n]) => el("button", { type: "button", className: "ghost",
+          onclick: () => switchSemester(k) }, `${semLabel(k)} 시간표 ${n}개 보기`)))] : [])));
+  }
   grid.append(bodyWrap);
 
   // time-less (TBA) classes — can't be placed on the grid
