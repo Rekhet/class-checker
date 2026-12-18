@@ -786,3 +786,7 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
 .ttx-block .co { display: block; font-size: 10px; font-weight: 700; }
 @media (max-width: 640px) { .room-list { grid-template-columns: 1fr; padding-left: 14px; } }
 .room-link { color: inherit; text-decoration: underline dotted; }
+
+/* empty-semester overlay: links to the semesters that do have sheets */
+.tt-empty-overlay .eo-others { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  margin-top: 12px; pointer-events: auto; }
