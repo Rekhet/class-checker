@@ -22,7 +22,7 @@
       <form id="searchForm">
         <div class="search-head">
           <h2>강좌 검색 <span class="sub">Search</span></h2>
-          <span class="filter-toggle" id="filterToggle">상세 검색</span>
+          <button type="button" class="filter-toggle" id="filterToggle" aria-expanded="false" aria-controls="advFilters">상세 검색</button>
         </div>
         <!-- name input, advanced filters and the submit button are appended here by buildFilters -->
       </form>
@@ -35,17 +35,25 @@
       <div id="wishPanel" class="wish-panel hidden"></div>
       <div class="result-meta-row">
         <div class="result-meta" id="resultCount" role="status" aria-live="polite">검색어를 입력하세요</div>
+        <button type="button" id="retrySearch" class="wish-mini hidden">다시 시도</button>
         <button type="button" id="shareSearch" class="wish-mini hidden" title="이 검색 조건을 링크로 복사">검색 링크 복사</button>
       </div>
+      <div class="search-exports">
+        <span>검색 결과 내보내기</span>
+        <button type="button" id="expXlsx" class="wish-mini" title="검색 결과 전체를 엑셀로" disabled>Excel</button>
+        <button type="button" id="expCsv" class="wish-mini" title="검색 결과 전체를 CSV로" disabled>CSV</button>
+      </div>
+      <p class="scope-note">인원은 실시간 값이 아닙니다. 수집 시각이 확인되지 않은 값은 수강신청 사이트에서 다시 확인하세요.</p>
       <ul id="results" class="results"></ul>
       <button type="button" id="loadMore" class="loadmore hidden">더 보기 Load more</button>
     </section>
 
     <!-- ===== timetable hero ===== -->
     <section class="panel timetable">
+      <button type="button" id="backToSearch" class="ghost jump-btn" hidden>↑ 검색으로 돌아가기</button>
       <div class="tt-head">
         <div class="tt-title">
-          <h2 id="activeName">시간표</h2>
+          <h2 id="activeName" tabindex="-1">시간표</h2>
           <span class="sub" id="activeSub"></span>
         </div>
         <div class="tt-head-right">
@@ -63,8 +71,6 @@
 
       <!-- tools: export / calendar / overlap guard -->
       <div class="tt-tools">
-        <button type="button" id="expXlsx" class="ghost">엑셀 XLSX</button>
-        <button type="button" id="expCsv" class="ghost">CSV</button>
         <button type="button" id="ttPng" class="ghost">이미지 PNG</button>
         <button type="button" id="ttExport" class="ghost">내보내기 JSON</button>
         <button type="button" id="ttImport" class="ghost">가져오기 JSON</button>
@@ -81,13 +87,14 @@
       <div class="tt-manual">
         <button type="button" id="ttAddManual" class="ghost">+ 직접 추가 Add manually</button>
         <form id="manualForm" class="manual-form hidden">
-          <input type="text" id="mName" placeholder="강좌명 Name" required>
-          <input type="text" id="mProf" placeholder="교수 Prof (선택)">
-          <input type="number" id="mCredits" min="0" step="1" placeholder="학점" class="m-credits">
-          <select id="mDay"></select>
-          <input type="time" id="mStart">
-          <input type="time" id="mEnd">
+          <input type="text" id="mName" placeholder="강좌명 Name" aria-label="직접 추가 강좌명" required>
+          <input type="text" id="mProf" placeholder="교수 Prof (선택)" aria-label="직접 추가 교수">
+          <input type="number" id="mCredits" min="0" step="1" placeholder="학점" aria-label="직접 추가 학점" class="m-credits">
+          <select id="mDay" aria-label="직접 추가 요일"></select>
+          <input type="time" id="mStart" aria-label="직접 추가 시작 시간">
+          <input type="time" id="mEnd" aria-label="직접 추가 종료 시간">
           <button type="submit" class="primary">추가 Add</button>
+          <p id="manualError" class="scope-note" role="alert"></p>
         </form>
       </div>
     </section>
@@ -97,5 +104,6 @@
 </div>
 
 <!-- ===== course detail drawer (body built in JS: renderDetail) ===== -->
+<button type="button" id="showTimetable" class="jump-float" hidden>내 시간표 보기 ↓</button>
 <div id="detailOverlay" class="detail-overlay hidden"></div>
 <aside id="detailDrawer" class="detail-drawer hidden"></aside>
