@@ -843,3 +843,31 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
 .no-results { list-style: none; padding: 22px 18px; color: var(--cp-muted); font-size: 13px; }
 .no-results .nr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #trendMsg .wish-mini, #roomsSummary .wish-mini { margin-left: 6px; }
+
+.rsec { font-size: 11px; font-weight: 500; color: var(--cp-muted); margin-left: 6px; }
+.rseats { font-size: 11px; color: var(--cp-faint); margin-top: 3px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+
+.term-state { margin: 6px 18px 0; color: var(--cp-ink); }
+.quick-toggle { font-size: 12px; color: var(--cp-muted); display: inline-flex; align-items: center; gap: 4px;
+  white-space: nowrap; cursor: pointer; }
+
+.ttx-block .b-clash { display: inline-block; font-size: 10px; font-weight: 700; line-height: 1;
+  padding: 2px 4px; margin-bottom: 2px; border-radius: 3px; background: rgba(0,0,0,.35); color: #fff; }
+.toast { flex-wrap: wrap; }
+
+.ttx-block.preview.clash { border-color: var(--cp-warn); color: var(--cp-warn); }
+.tt-head-right .ov-toggle { display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+  color: var(--cp-muted); cursor: pointer; white-space: nowrap; }
+.tt-head-right .ov-toggle input { accent-color: var(--cp-accent); }
+/* desktop: the search stays on screen while scrolling down the timetable */
+@media (min-width: 1041px) {
+  .panel.search { position: sticky; top: 12px; align-self: flex-start;
+    max-height: calc(100vh - 24px); overflow: auto; }
+}
+
+/* 검색 결과 | 찜 tabs */
+.result-tabs { display: flex; gap: 4px; padding: 10px 18px 0; border-bottom: 1px solid var(--cp-line); }
+.rtab { font: inherit; font-size: 13px; color: var(--cp-muted); background: none; border: 0;
+  border-bottom: 2px solid transparent; padding: 8px 10px; margin-bottom: -1px; cursor: pointer; }
+.rtab.on { color: var(--cp-ink); font-weight: 700; border-bottom-color: var(--cp-accent); }
+.wish-tools { display: flex; justify-content: flex-end; gap: 6px; padding: 10px 18px 0; }
