@@ -855,7 +855,7 @@ function loadSheetJS() {
 async function rowsToXlsx(classes) {
   let XLSX;
   try { XLSX = await loadSheetJS(); }
-  catch (e) { alert(`${e.message} — CSV로 내보내세요.`); return; }
+  catch (e) { notify(`${e.message} — CSV로 내보내세요.`); return; }
   const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...classes.map(exportRow)]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "classes");
@@ -1101,6 +1101,7 @@ async function loadTerms() {
   _fillYearTermSelects($("#year"), $("#term"), terms);
   applySearchDefaults();
   migrateSemesters();                       // backfill sems + default cur now that catalog is loaded
+  applySemesterDates();                     // the calendar range follows the (now known) semester
   const [cy, ct] = String(meta.cur || "").split("|");
   if (cy && $("#year")) $("#year").value = cy;     // toggle is the source of truth for scope
   if (ct && $("#term")) $("#term").value = ct;
@@ -1367,10 +1368,10 @@ function updateResultMeta() {
 // export the full filtered result set, built client-side (no backend needed)
 async function exportSearch(fmt) {
   if (lastFilters === null) {
-    alert("먼저 강좌를 검색하세요. 검색한 결과만 내보낼 수 있습니다.");
+    notify("먼저 강좌를 검색하세요. 검색한 결과만 내보낼 수 있습니다.");
     return;
   }
-  if (searchTotal === 0) { alert("검색 결과가 없습니다."); return; }
+  if (searchTotal === 0) { notify("검색 결과가 없습니다."); return; }
   const { classes } = await searchLocal(lastFilters, { limit: null });
   if (fmt === "csv") {
     downloadBlob(new Blob(["﻿" + rowsToCsv(classes)],
@@ -1482,7 +1483,7 @@ function _onQuota(e) {                       // surface a full localStorage inst
   console.error("localStorage write failed (quota?)", e);
   if (!_quotaWarned) {
     _quotaWarned = true;
-    alert("저장 공간이 가득 찼습니다. 새로 추가한 시간표가 저장되지 않을 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.");
+    notify("저장 공간이 가득 찼습니다. 새로 추가한 시간표가 저장되지 않을 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.");
   }
 }
 function _writeSheet(id, classes) { _storeWrite(_sheetKey(id), classes); }
@@ -1572,7 +1573,7 @@ function switchSheet(i) {
 }
 function addSheet() {
   if (meta.ids.length >= MAX_SHEETS) {
-    alert(`시간표는 최대 ${MAX_SHEETS}개까지 만들 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.`);
+    notify(`시간표는 최대 ${MAX_SHEETS}개까지 만들 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.`);
     return;
   }
   saveTT();
@@ -1610,17 +1611,27 @@ function _removeSheets(idSet) {
   timetable = meta.active >= 0 ? _loadSheet(activeId()) : [];
   _saveMeta(); renderSheets(); renderTT(); refreshCardStates();
 }
-function deleteSheet(i) {
+async function deleteSheet(i) {
   const id = meta.ids[i];
   if (id == null) return;
-  if (!confirm(`'${meta.names[id]}' 시간표를 삭제할까요?`)) return;
+  if (!await askConfirm(`'${meta.names[id]}' 시간표를 삭제할까요?`, "삭제")) return;
   _removeSheets(new Set([id]));
 }
+// rename in place: the tab turns into a text box (Enter/blur saves, Esc cancels)
+let _renamingId = null;
 function renameSheet(i) {
-  const id = meta.ids[i];
-  const name = (prompt("시간표 이름:", meta.names[id]) || "").trim();
-  if (!name) return;
-  meta.names[id] = name; _saveMeta(); renderSheets();
+  const id = meta.ids[i]; if (id == null) return;
+  _renamingId = id;
+  renderSheetsNow();
+  const input = $("#ttSheets .sheet-rename");
+  input?.focus(); input?.select();
+}
+function _finishRename(id, value, save) {
+  if (_renamingId !== id) return;
+  _renamingId = null;
+  const name = (value || "").trim();
+  if (save && name) { meta.names[id] = name; _saveMeta(); }
+  renderSheetsNow();
 }
 // rAF-coalesced: many mutations in one frame (e.g. a bulk addSheet loop) collapse
 // into ONE rebuild instead of O(n²) rebuilds.
@@ -1637,6 +1648,16 @@ function _buildTab(id, i) {               // one tab node (metadata-only)
   if (active) main.setAttribute("aria-current", "true");
   const chg = _sheetChanges[id];
   if (chg) main.append(el("span", { className: "sheet-chg", title: `변경 ${chg.chg.length + chg.rm.length}건` }, "●"));
+  if (id === _renamingId) {
+    const input = el("input", { type: "text", className: "sheet-rename", value: name,
+      "aria-label": "시간표 이름", maxLength: 40 });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); _finishRename(id, input.value, true); }
+      else if (e.key === "Escape") { e.preventDefault(); _finishRename(id, input.value, false); }
+    });
+    input.addEventListener("blur", () => _finishRename(id, input.value, true));
+    return el("div", { className: "tt-sheet" + (active ? " active" : "") }, input);
+  }
   const tab = el("div", { className: "tt-sheet" + (active ? " active" : "") }, main);
   if (active) tab.append(el("button", { type: "button", className: "sheet-pen",
     title: "이름 변경", "aria-label": `${name} 이름 변경`, onclick: () => renameSheet(i) }, "✎"));
@@ -1686,6 +1707,7 @@ function switchSemester(key) {
   timetable = idx >= 0 ? _loadSheet(activeId()) : [];
   _saveMeta();
   renderSheets(); renderTT(); refreshCardStates(); updateUndoButtons();
+  applySemesterDates();                           // the calendar range belongs to the semester
   doSearch();                                     // re-run search for the new year/term
 }
 function renderSheetsNow() {
@@ -1731,7 +1753,7 @@ function addToTT(c) {
   if (meta.active < 0) addSheet();          // empty group: create "시간표 1" under the current semester
   if (timetable.some((x) => classKey(x) === classKey(c))) return;
   if ($("#blockOverlap")?.checked && overlapsBusy(c, timetableBusy())) {
-    alert("이미 추가된 강좌와 시간이 겹쳐 추가하지 않았습니다.");
+    notify("이미 추가된 강좌와 시간이 겹쳐 추가하지 않았습니다.");
     return;
   }
   pushUndo();
@@ -1812,9 +1834,9 @@ function removeFromTT(c) {
   timetable = timetable.filter((x) => classKey(x) !== classKey(c));
   _commitTT();
 }
-function clearTT() {
+async function clearTT() {
   if (!timetable.length) return;
-  if (!confirm("이 시간표를 비울까요?")) return;
+  if (!await askConfirm("이 시간표를 비울까요?", "비우기")) return;
   pushUndo();
   timetable = [];
   _commitTT();
@@ -2603,7 +2625,7 @@ async function resolveEntries(arr) {
       .map((c) => [classKey(c), c]));
     // restoring while a term file is unreachable would drop its classes as "cancelled"
     if (refs.length && catalogUnavailable(refs.map(semKey))) throw new Error("catalog unavailable");
-  } catch { alert("강좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."); return null; }
+  } catch { notify("강좌 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."); return null; }
   const entries = [], dropped = [];
   for (const c of valid) {                  // preserve original order
     if (c.manual) { if (c.name) entries.push(cleanManual(c)); continue; }
@@ -2619,17 +2641,17 @@ async function resolveEntries(arr) {
 async function readImportFile(file, key, label) {
   let data;
   try { data = JSON.parse(await file.text()); }
-  catch { alert(`불러올 수 없는 ${label} 파일입니다.`); return null; }
+  catch { notify(`불러올 수 없는 ${label} 파일입니다.`); return null; }
   const arr = Array.isArray(data) ? data : (_isRecord(data) ? data[key] : null);
-  if (!Array.isArray(arr)) { alert(`불러올 수 없는 ${label} 파일입니다.`); return null; }
+  if (!Array.isArray(arr)) { notify(`불러올 수 없는 ${label} 파일입니다.`); return null; }
   try { _validateImportEntries(arr, label); }
-  catch (e) { alert(`${label} JSON 형식이 올바르지 않습니다.`); console.warn(e.message); return null; }
+  catch (e) { notify(`${label} JSON 형식이 올바르지 않습니다.`); console.warn(e.message); return null; }
   return await resolveEntries(arr);
 }
 
 // loadable timetable file: our own JSON, re-imported by importTTJson below
 function exportTTJson() {
-  if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
+  if (!timetable.length) { notify("시간표가 비어 있습니다."); return; }
   downloadJson({ version: 2, timetable: timetable.map(classRef) }, "timetable.json");
 }
 async function importTTJson(file) {
@@ -2639,10 +2661,10 @@ async function importTTJson(file) {
   timetable = res.entries;
   _commitTT();
   if (res.dropped.length)
-    alert(`현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개:\n${res.dropped.map(dropLabel).join(", ")}`);
+    notify(`현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개:\n${res.dropped.map(dropLabel).join(", ")}`);
 }
 function exportWishlist() {
-  if (!wishlist.length) { alert("찜한 강좌가 없습니다."); return; }
+  if (!wishlist.length) { notify("찜한 강좌가 없습니다."); return; }
   downloadJson({ version: 2, wishlist: wishlist.map(classRef) }, "wishlist.json");
 }
 // merge (dedupe by classKey) rather than replace, so importing on another device adds
@@ -2661,7 +2683,7 @@ async function importWishlist(file) {
   const tail = res.dropped.length
     ? `\n현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개: ${res.dropped.map(dropLabel).join(", ")}`
     : "";
-  alert(`${added}개 추가됨 (총 ${wishlist.length}개).${tail}`);
+  notify(`${added}개 추가됨 (총 ${wishlist.length}개).${tail}`);
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -2694,15 +2716,29 @@ function exportTTPng() {
   flushUI();                                  // grid may have a pending coalesced render
   const root = $("#ttGrid");
   const ttx = root && root.querySelector(".ttx");
-  if (!ttx) { alert("시간표가 비어 있습니다."); return; }
+  if (!ttx) { notify("시간표가 비어 있습니다."); return; }
   const base = root.getBoundingClientRect();   // includes the separate header row
-  const scale = 2;
+  const scale = 2, TOP = 34;
+  const credits = timetable.reduce((n, c) => n + (Number(c.credits) || 0), 0);
+  const title = `${meta.names[activeId()] || "시간표"} · ${semLabel(meta.cur)} · 총 ${credits}학점`;
+  const tba = timetable.filter((c) => !(c.slots || []).some((x) => x.start_time));
+  const measure = document.createElement("canvas").getContext("2d");
+  measure.font = "11px 'Noto Sans KR', sans-serif";
+  const tbaLines = tba.length ? _wrapText(measure,
+    "시간미정: " + tba.map((c) => `${c.name}${c.lt_no ? `(${c.lt_no})` : ""}`).join(", "), base.width - 24) : [];
+  const BOTTOM = tbaLines.length ? 26 + tbaLines.length * 16 : 0;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(base.width * scale);
-  canvas.height = Math.ceil(base.height * scale);
+  canvas.height = Math.ceil((base.height + TOP + BOTTOM) * scale);
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
   ctx.textBaseline = "middle";
+  ctx.fillStyle = "#FBFBFA"; ctx.fillRect(0, 0, base.width, base.height + TOP + BOTTOM);
+  ctx.fillStyle = "#1A1A19"; ctx.font = "700 14px 'Noto Sans KR', sans-serif"; ctx.textAlign = "left";
+  ctx.fillText(title, 12, TOP / 2);
+  ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#5F5E5A";
+  tbaLines.forEach((ln, i) => ctx.fillText(ln, 12, TOP + base.height + 24 + i * 16));
+  ctx.translate(0, TOP);
   const box = (e) => {
     const r = e.getBoundingClientRect();
     return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
@@ -2818,11 +2854,11 @@ function _timetableRecurrences() {
 }
 // one weekly recurring event per meeting block, Asia/Seoul, repeating until end date
 function exportTTIcs() {
-  if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
+  if (!timetable.length) { notify("시간표가 비어 있습니다."); return; }
   const rec = _timetableRecurrences();
-  if (rec.error === "missing") { alert("시작일과 종료일을 선택하세요."); return; }
-  if (rec.error === "order") { alert("종료일이 시작일보다 빠릅니다."); return; }
-  if (!rec.items.length) { alert("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
+  if (rec.error === "missing") { notify("개강일과 종강일을 입력하세요."); $("#icsStart")?.focus(); return; }
+  if (rec.error === "order") { notify("종료일이 시작일보다 빠릅니다."); return; }
+  if (!rec.items.length) { notify("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   const L = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//class-checker//timetable//KO",
@@ -2902,10 +2938,10 @@ function buildCalEvents() {
   });
 }
 async function exportToGoogleCalendar() {
-  if (!timetable.length) { alert("시간표가 비어 있습니다."); return; }
+  if (!timetable.length) { notify("시간표가 비어 있습니다."); return; }
   const events = buildCalEvents();
-  if (!events) { alert("시작일과 종료일을 확인하세요."); return; }
-  if (!events.length) { alert("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
+  if (!events) { notify("시작일과 종료일을 확인하세요."); return; }
+  if (!events.length) { notify("내보낼 시간 정보가 있는 강좌가 없습니다 (시간미정 제외)."); return; }
   const clientId = getGoogleClientId();
   if (!clientId) return;
   const btn = $("#ttGcal"); const label = btn.textContent; btn.disabled = true;
@@ -2931,12 +2967,12 @@ async function exportToGoogleCalendar() {
       }
       btn.textContent = `추가 중… ${ok + fail}/${events.length}`;
     }
-    alert(`Google Calendar 추가: 성공 ${ok}건` +
+    notify(`Google Calendar 추가: 성공 ${ok}건` +
       (fail ? `, 실패 ${fail}건\n사유: ${firstErr}` : ""));
   } catch (e) {
     // a bad/rejected client id is the common cause — let the user re-enter it
     if (String(e.message || e).includes("client")) localStorage.removeItem("google_client_id");
-    alert("Google Calendar 연동 실패: " + (e.message || e));
+    notify("Google Calendar 연동 실패: " + (e.message || e));
   } finally {
     btn.disabled = false; btn.textContent = label;
   }
@@ -2988,6 +3024,7 @@ async function _initTrend() {
   inp.addEventListener("keydown", trendResultsKey);
   $("#trendMetric").addEventListener("change", () => { if (_trend.key) drawTrendChart(); });
   $("#trendPrev")?.addEventListener("click", () => shiftTrendWindow(-1));
+  $("#trendAll")?.addEventListener("click", () => { if (!_trend.all) showAllTrendWindows(); });
   $("#trendNext")?.addEventListener("click", () => shiftTrendWindow(1));
   $("#trendFeedMode")?.addEventListener("change", () => renderTrendFeed());
   $("#trendFeedHours")?.addEventListener("change", () => renderTrendFeed());
@@ -3062,6 +3099,7 @@ async function loadTrendTerm() {
   renderTrendFeed();
   updateTrendWinNav();
   setTrendPickerEnabled(classes.length > 0);
+  if (archives && archives <= TREND_ALL_MAX_WINDOWS) showAllTrendWindows();
   const closedNote = data.closed ? ` · 마감${data.closedAt ? " " + data.closedAt.slice(0, 10) : ""}` : "";
   showTrendMsg(classes.length
     ? `강좌를 검색해 선택하세요 (${classes.length.toLocaleString()}개 강좌 · ${data.t.length}개 시점)${closedNote}`
@@ -3082,6 +3120,18 @@ function updateTrendWinNav() {
   const has = !!_trend.data;
   nav.classList.toggle("hidden", !has);
   if (!has) return;
+  const all = $("#trendAll");
+  if (all) {
+    all.hidden = !_trend.archives;
+    all.setAttribute("aria-pressed", String(!!_trend.all));
+    all.classList.toggle("on", !!_trend.all);
+  }
+  if (_trend.all) {
+    $("#trendWinLabel").textContent = `전체 기간 (${trendWinRange(_trend.data)})`;
+    $("#trendPrev").disabled = false;           // -> the newest window
+    $("#trendNext").disabled = true;
+    return;
+  }
   const live = _trend.win >= _trend.archives;
   $("#trendWinLabel").textContent = live
     ? `최신 구간 (${trendWinRange(_trend.data)})`
@@ -3089,7 +3139,26 @@ function updateTrendWinNav() {
   $("#trendPrev").disabled = _trend.win <= 0;
   $("#trendNext").disabled = live;
 }
+// the whole collection span: every archive window joined with the live one
+async function showAllTrendWindows() {
+  if (!_trend.live || !_trend.archives) return;
+  $("#trendWinLabel").textContent = "불러오는 중…";
+  let data;
+  try { data = await feedData(0); } catch (e) { updateTrendWinNav(); return; }
+  if (!_trend.live || data.t[data.t.length - 1] !== _trend.live.t[_trend.live.t.length - 1]) return;
+  Object.assign(_trend, { all: true, data, t: data.t });
+  updateTrendWinNav();
+  if (_trend.key && data.series[_trend.key]) drawTrendChart();
+}
+const TREND_ALL_MAX_WINDOWS = 12;   // more than this: open on the newest window (download size)
 async function shiftTrendWindow(delta) {
+  if (_trend.all) {                  // 전체 기간 -> ◀ goes to the newest window
+    if (delta > 0) return;
+    Object.assign(_trend, { all: false, win: _trend.archives, data: _trend.live, t: _trend.live.t });
+    updateTrendWinNav();
+    if (_trend.key) drawTrendChart();
+    return;
+  }
   const target = _trend.win + delta;
   if (!_trend.data || target < 0 || target > _trend.archives) return;
   let data = _trend.winCache.get(target);
@@ -3476,7 +3545,7 @@ function joinTrendWindows(wins) {
   const series = {};
   for (const key of keys) {
     const out = {};
-    for (const m of ["a", "e", "q"]) {
+    for (const m of ["a", "c", "e", "q"]) {
       const cps = [];
       let last;                                   // undefined: nothing seen yet
       wins.forEach((w, wi) => {
@@ -3490,7 +3559,19 @@ function joinTrendWindows(wins) {
     }
     series[key] = out;
   }
-  return { t, series, tz: wins[wins.length - 1].tz };
+  // which metrics each pass collected, joined the same way (the chart masks by it)
+  const m = {};
+  for (const k of ["a", "c", "e"]) {
+    const cps = [];
+    let last;
+    wins.forEach((w, wi) => {
+      _cpDecode(w.m?.[k] ?? 0, w.t.length).forEach((v, i) => {
+        if (v !== last) { cps.push(offset[wi] + i, v); last = v; }
+      });
+    });
+    m[k] = cps.length === 2 && cps[0] === 0 ? cps[1] : cps;
+  }
+  return { t, series, m, tz: wins[wins.length - 1].tz };
 }
 // Archive window i of the current term, shared with the chart's window cache.
 const _feedWindows = new Map();                   // file name -> validated payload
@@ -3848,6 +3929,38 @@ function _renderGradSheets() {
 
   box.replaceChildren(...rows);
 }
+// Spec notes mix student guidance with authoring notes (file names, encoding
+// remarks, scrape logs). Show the clean ones, fold the rest, and surface a
+// spec built on assumed baselines as a visible caveat.
+const _GRAD_ASSUMED = /BASELINE-ASSUMED|baseline 추정|공통 추론/;
+const _GRAD_AUTHORING = /미인코딩|Read 시|curl|_scrape|JS-render|GNUBOARD|WordPress|HTTP|0 tables|본 spec|인코딩|major_|required|_match|파생|kBoard|\.md\b|FIX\(|스펙|spec|\b[a-z][a-z_]*_\d{4}\b|어댑터|set\b|\[표\d|external_recognition|deptless|select_min|\bpool\b|baseline|카탈로그|근사|\bmath\b|prefix|track\b|\bmin\b|data grade|출처검증|schema|NOTE|coarse|recog|앱 /i;
+function gradNotesBlock(notes) {
+  const shown = [], folded = [];
+  let assumed = false;
+  for (const n of notes || []) {
+    if (_GRAD_ASSUMED.test(n)) { assumed = true; folded.push(n); }
+    else if (_GRAD_AUTHORING.test(n)) folded.push(n);
+    else shown.push(n);
+  }
+  const out = [];
+  if (assumed) out.push(el("div", { className: "grad-note grad-assumed" },
+    "⚠ 이 학과의 일부 요건은 학과 공지에서 확인하지 못해 단과대 공통 기준으로 추정했습니다. 학과에 확인하세요."));
+  shown.forEach((n) => out.push(el("div", { className: "grad-note" }, "· " + n)));
+  if (folded.length) out.push(el("details", { className: "grad-dev" },
+    el("summary", {}, `데이터 작성 메모 ${folded.length}개`),
+    ...folded.map((n) => el("div", { className: "grad-note" }, "· " + n))));
+  return out;
+}
+// 졸업요건 -> 시간표: search the timetable's semester for a course code
+function findCourseInTimetable(code) {
+  location.hash = "";
+  const [y, t] = String(meta.cur || "").split("|");
+  if (y && $("#year")) $("#year").value = y;
+  if (t && $("#term")) $("#term").value = t;
+  $("#name").value = code;
+  doSearch();
+  $("#name")?.scrollIntoView({ block: "center" });
+}
 async function renderGrad() {
   const host = $("#gradBody"); if (!host) return;
   const idx = await _loadGradIndex();
@@ -4057,7 +4170,11 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   // 2) 전공
   const chkItem = (label, done, code) => el("div", { className: "chk" + (done ? " done" : " miss") },
     el("span", { className: "chk-i" }, done ? "✓" : "○"),
-    el("span", {}, `${label} `), code ? el("span", { className: "chk-code" }, code) : document.createTextNode(""));
+    !done && code
+      ? el("a", { href: "#", className: "chk-find", title: "시간표에서 이 과목 찾기",
+          onclick: (e) => { e.preventDefault(); findCourseInTimetable(code); } }, `${label} `)
+      : el("span", {}, `${label} `),
+    code ? el("span", { className: "chk-code" }, code) : document.createTextNode(""));
   const major = el("section", { className: "grad-sec" }, el("h3", {}, "전공"));
   // 전필 과목 목록이 있으면 과목 바, 없고 학점만 알면 안내 노트(0/0 거짓 충족 방지)
   if (reqTotalN > 0)
@@ -4140,7 +4257,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
         else gen.append(_gradBar(`└ ${am.label || "필수 하위영역"}`, areaMinCr(b, am), am.min, "학점"));
       });
     });
-    (ruleset.notes || []).forEach((n) => gen.append(el("div", { className: "grad-note" }, "· " + n)));
+    gen.append(...gradNotesBlock(ruleset.notes));
     // 권장과목(*)·중급이상 같은 '코드 목록 중 N과목' 요건 — 자문(advisory), 졸업 판정(ok)에는 미반영(오탈락 방지)
     (ruleset.required_one_of || []).forEach((req) => {
       const poolSet = new Set((areaCodes && areaCodes[req.list]) || []);
@@ -4185,7 +4302,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
         onchange: (e) => { (_gradState.eng || (_gradState.eng = {}))[blkIdx] = e.target.checked; _gradSave(GRAD_STATE_KEY, _gradState); renderGrad(); } }),
       el("span", {}, ` 영어진행강좌 ${spec.english_min_courses || 1}과목 이상 이수 (직접 확인 — 강의언어 데이터 미수집)`)));
   }
-  (spec.notes || []).forEach((n) => extra.append(el("div", { className: "grad-note" }, "· " + n)));
+  extra.append(...gradNotesBlock(spec.notes));
   sections.push(extra);
 
   // overall met/unmet for this entry (mirrors the bars shown)
@@ -4396,6 +4513,14 @@ function renderWatchList() {
     : "사이트가 열려 있는 동안 10분마다 확인합니다. 브라우저 알림이 꺼져 있어 화면 안에만 표시됩니다.";
 }
 let _toastTimer = 0;
+// in-page replacements for alert() / confirm(): no modal browser dialogs
+function notify(text) { showToast(text); }
+function askConfirm(text, okLabel = "확인") {
+  return new Promise((resolve) => {
+    showToast(text, [{ label: okLabel, onClick: () => resolve(true) },
+                     { label: "취소", onClick: () => resolve(false) }], { sticky: true });
+  });
+}
 function showToast(text, actions, { sticky = false } = {}) {
   let t = $("#toast");
   if (!t) { t = el("div", { id: "toast", className: "toast", role: "status", "aria-live": "polite" }); document.body.append(t); }
@@ -4815,6 +4940,8 @@ function showPage(name) {
   pages.forEach((p) => p.classList.toggle("active", p.dataset.page === name));
   $$("#topnav .nav-link").forEach((n) => n.classList.toggle("active", n.dataset.page === name));
   _revealActiveTab();
+  // "2027 1학기 · 7,075개 강좌" describes the 시간표 search scope only
+  if ($("#scopeInfo")) $("#scopeInfo").hidden = name !== "timetable";
   if (name === "trend") ensureTrend();   // lazy-init the trend page on first view
   if (name === "grad") renderGrad();     // recompute the audit each view
   window.scrollTo(0, 0);
@@ -4899,8 +5026,8 @@ function init() {
     _watch.opts = { ..._watch.opts, skipConflicts: e.target.checked };
     _saveWatch();
   });
-  $("#watchClearAll")?.addEventListener("click", () => {
-    if (!confirm("여석 알림을 모두 해제할까요?")) return;
+  $("#watchClearAll")?.addEventListener("click", async () => {
+    if (!await askConfirm("여석 알림을 모두 해제할까요?", "모두 해제")) return;
     _watch.items = {};
     _onWatchChanged();
   });
@@ -4955,16 +5082,17 @@ function init() {
   $("#ttGcal").addEventListener("click", exportToGoogleCalendar);
   $("#ttAddManual").addEventListener("click", () => $("#manualForm").classList.toggle("hidden"));
   $("#manualForm").addEventListener("submit", addManual);
-  // default ICS range: config.js values, else today through ~16 weeks
-  const iso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  const today = new Date();
-  const semEnd = new Date(today); semEnd.setDate(semEnd.getDate() + 112);
-  const setDate = (el, val, fallback) => {
-    el.value = (val || "").toString().trim();   // a malformed value is rejected -> ""
-    if (!el.value) el.value = fallback;
-  };
-  setDate($("#icsStart"), window.ICS_DEFAULT_START, iso(today));
-  setDate($("#icsEnd"), window.ICS_DEFAULT_END, iso(semEnd));
+  applySemesterDates();
+}
+// calendar range = the semester's 개강~종강 from config.js; unknown -> empty and
+// the exports refuse until the user fills it (no guessed "today + 16 weeks")
+function applySemesterDates() {
+  const [start, end] = (window.SEMESTER_DATES || {})[meta.cur] || [];
+  if ($("#icsStart")) $("#icsStart").value = start || "";
+  if ($("#icsEnd")) $("#icsEnd").value = end || "";
+  const note = $("#calendarNotice");
+  if (note) note.textContent = start && end || !meta.cur ? ""
+    : `${semLabel(meta.cur)} 개강·종강일을 입력하면 캘린더로 내보낼 수 있습니다.`;
 }
 // force all coalesced renders + the deferred meta write to run NOW. Used by PNG export
 // (reads live DOM geometry) and on page hide (so a pending meta write isn't lost).
@@ -5190,7 +5318,8 @@ function renderCodeDetail(sbjt_cd) {
   let prevTerm = null;
   const inTT = new Set(timetable.map(classKey));
   for (const o of rows) {
-    const cls = "ex-hrow ex-hrow-open" + (prevTerm !== null && o[0] !== prevTerm ? " ex-sem-start" : "");
+    const cls = "ex-hrow ex-hrow-open" + (prevTerm !== null && o[0] !== prevTerm ? " ex-sem-start"
+      : prevTerm !== null ? " ex-sem-cont" : "");
     prevTerm = o[0];
     const [y, t] = _EX.terms[o[0]] || [];
     const ref = { year: y, term: t, sbjt_cd, lt_no: o[5] || "", name: curName };
