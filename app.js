@@ -1265,6 +1265,7 @@ async function doSearch(e) {
       loadClassifications(), loadGrades(), loadGradings()]);
   }
   searchOffset = 0;
+  if (!$("#wishPane")?.classList.contains("hidden")) toggleWishPanel(false);   // show the new results
   lastFilters = currentFilters();
   $("#resultCount").textContent = "검색 중…";
   const data = await searchLocal(lastFilters, { limit: PAGE_SIZE, offset: 0 });
@@ -1273,6 +1274,22 @@ async function doSearch(e) {
   updateResultMeta();
   updateScope();
   updateFilterPending();
+  updateTermState(lastFilters);
+  if ($("#timedQuick")) $("#timedQuick").checked = !!lastFilters.timedOnly;
+}
+// one line about an upcoming term's data: how much of the timetable is published
+async function updateTermState(f) {
+  const box = $("#termState"); if (!box) return;
+  box.textContent = "";
+  if (!f?.year || !f?.term) return;
+  const meta = (await dataIndex()).terms.find((t) => t.year === f.year && t.term === f.term);
+  if (meta?.status !== "upcoming") return;
+  const rows = await termRows(f.year, f.term);
+  const timed = rows.filter((c) => (c.slots || []).some((x) => x.start_time)).length;
+  const roomed = rows.some((c) => (c.slots || []).some((x) => x.room));
+  if (lastFilters !== f) return;                  // a newer search took over
+  box.textContent = [`${meta.label} 예비 편람`, `시간 확정 ${timed.toLocaleString()} / ${rows.length.toLocaleString()}개`,
+    roomed ? null : "강의실 미공개", "수강신청 전"].filter(Boolean).join(" · ");
 }
 
 // header scope line: "2026 여름학기 · 357개 강좌" for the searched year/term
@@ -1364,6 +1381,25 @@ async function exportSearch(fmt) {
 }
 
 let lastResults = [];
+// "신청 12 / 정원 30 (재학생 20·신입생 10) · 장바구니 40 · 경쟁률 1.33:1". Before
+// registration (an upcoming term, every count still 0) only the quota is useful.
+function termStatus(c) {
+  return (_dataIndex?.terms || []).find((t) => t.year === c.year && t.term === c.term)?.status || "";
+}
+function seatSummary(c) {
+  if (c.quota == null) return "";
+  const split = c.quota_returning != null
+    ? ` (재학생 ${c.quota_returning}·신입생 ${c.quota - c.quota_returning})` : "";
+  const counted = [c.applied, c.cart, c.enrolled].some((v) => v != null && Number(v) > 0);
+  if (termStatus(c) === "upcoming" && !counted) return `정원 ${c.quota}${split}`;
+  let out = `${c.applied != null ? `신청 ${c.applied} / ` : ""}정원 ${c.quota}${split}`;
+  if (c.cart != null) {
+    out += ` · 장바구니 ${c.cart}`;
+    const cart = Number(c.cart), quota = Number(c.quota);
+    if (Number.isFinite(cart) && quota > 0) out += ` · 경쟁률 ${(cart / quota).toFixed(2)}:1`;
+  }
+  return out;
+}
 function renderResults(classes, append = false) {
   const ul = $("#results");
   if (!append) { ul.replaceChildren(); lastResults = []; }
@@ -1373,18 +1409,7 @@ function renderResults(classes, append = false) {
     const added = inTT.has(classKey(c));
     const times = slotSummary(c.slots);
     const sem = `${c.year || ""} ${shortTermLabel(c.term)}`.trim();
-    let seats = "";
-    if (c.applied != null && c.quota != null) {
-      seats = ` · 정원 ${c.applied}/${c.quota}`;
-      if (c.quota_returning != null)   // 재학생/신입생 split, same as the detail drawer
-        seats += ` (재학생 ${c.quota_returning}·신입생 ${(c.quota ?? 0) - c.quota_returning})`;
-    }
-    if (c.cart != null) {
-      seats += ` · 장바구니 ${c.cart}`;
-      const cart = Number(c.cart), quota = Number(c.quota);
-      if (Number.isFinite(cart) && Number.isFinite(quota) && quota > 0)
-        seats += ` · 경쟁률 ${(cart / quota).toFixed(2)}:1 (${c.cart}/${c.quota})`;
-    }
+    const seats = seatSummary(c);
     const card = el("li", { className: "rcard", "data-class-key": classKey(c) });
     card.addEventListener("click", () => openDetail(c));        // open the detail drawer
     activatable(card, `${c.name} ${c.professor || ""} 상세 보기`);
@@ -1413,11 +1438,13 @@ function renderResults(classes, append = false) {
     if (c.grading_switch === "Y") tags.push(el("span", { className: "rtag sw" }, "전환가능"));
     card.append(bar,
       el("div", { className: "rbody" },
-        el("div", { className: "rname" }, c.name, ...tags),
+        el("div", { className: "rname" }, c.name,
+          c.lt_no ? el("span", { className: "rsec" }, `${c.lt_no}분반`) : "", ...tags),
         el("div", { className: "rmeta" },
-          `${sem ? sem + " · " : ""}${c.professor || "미정"} · ${c.department || "-"} · ${c.credits ?? "?"}학점`,
-          ...(c.room ? [" · ", roomLinks(c.room)] : []), seats),
-        el("div", { className: "rtime" }, times.length ? times.join("  ·  ") : "시간미정")),
+          `${sem ? sem + " · " : ""}${c.professor || "교수 미정"} · ${c.department || "-"} · ${c.credits ?? "?"}학점`,
+          ...(c.room ? [" · ", roomLinks(c.room)] : [])),
+        el("div", { className: "rtime" }, times.length ? times.join("  ·  ") : "시간미정"),
+        ...(seats ? [el("div", { className: "rseats" }, seats)] : [])),
       wishBtn, addBtn);
     ul.append(card);
   }
@@ -1525,6 +1552,17 @@ function saveTT() {
   meta.counts[id] = timetable.length;
   _writeSheet(id, timetable);           // O(active sheet) — not every sheet
   _saveMeta();
+}
+// copy the open sheet into a new sheet of the same semester ("시간표 1 복사")
+function duplicateSheet() {
+  const src = activeId(); if (src == null) return;
+  const name = `${meta.names[src] || "시간표"} 복사`;
+  const copy = timetable.map((c) => ({ ...c }));
+  addSheet();
+  const id = activeId(); if (id == null || id === src) return;
+  meta.names[id] = name;
+  timetable.push(...copy);
+  saveTT(); renderSheets(); renderTT(); refreshCardStates();
 }
 function switchSheet(i) {
   if (i === meta.active || i < 0 || i >= meta.ids.length) return;
@@ -1659,6 +1697,8 @@ function renderSheetsNow() {
   if (group.length > SHEET_TAB_LIMIT) box.append(_buildSheetPicker(group));
   else group.forEach(({ id, i }) => box.append(_buildTab(id, i)));
   box.append(el("button", { type: "button", className: "tt-sheet add", title: "시간표 추가", onclick: addSheet }, "＋ 시간표 추가"));
+  if (activeId() != null) box.append(el("button", { type: "button", className: "tt-sheet add",
+    title: "지금 시간표를 복사해 대안 계획을 만듭니다", onclick: duplicateSheet }, "⧉ 복제"));
   box.append(_buildSemToggle());
   updateHero();
 }
@@ -1695,8 +1735,17 @@ function addToTT(c) {
     return;
   }
   pushUndo();
+  const sibling = c.manual ? null
+    : timetable.find((x) => !x.manual && x.sbjt_cd === c.sbjt_cd && classKey(x) !== classKey(c));
   timetable.push(entryFrom(c));
   _commitTT();
+  if (sibling) {
+    showToast(`같은 과목(${sibling.lt_no}분반)이 이미 있습니다`, [
+      { label: `${sibling.lt_no}분반을 이걸로 바꾸기`, onClick: () => removeFromTT(sibling) },
+      { label: "둘 다 두기", onClick: () => {} },
+    ], { sticky: true });
+    return;
+  }
   if (stackedLayout() && !c.manual)
     showToast(`${meta.names[activeId()] || "시간표"}에 담았습니다`, { label: "시간표 보기", onClick: jumpToTimetable });
 }
@@ -1810,16 +1859,24 @@ function renderWishlist() {
     return el("div", { className: "wish-item" }, bar,
       el("div", { className: "wbody" },
         el("div", { className: "wname" }, c.name),
-        el("div", { className: "wmeta" }, `${c.professor || "미정"} · ${c.credits ?? "?"}학점 · ${slotSummary(c.slots).join(", ") || "시간미정"}`)),
+        el("div", { className: "wmeta" }, `${c.year ? `${c.year} ${shortTermLabel(c.term)} · ` : ""}`
+          + `${c.lt_no ? c.lt_no + "분반 · " : ""}${c.professor || "교수 미정"} · ${c.credits ?? "?"}학점 · `
+          + `${slotSummary(c.slots).join(", ") || "시간미정"}`)),
       el("button", { className: "wadd" + (added ? " added" : ""), disabled: added,
         title: added ? "이미 추가됨" : "시간표에 추가", onclick: () => addToTT(c) }, added ? "✓" : "담기"),
       el("button", { className: "wdel", title: "찜 해제", onclick: () => toggleWish(c) }, "✕"));
   }));
 }
-function toggleWishPanel() {
+function toggleWishPanel(force) {
   const p = $("#wishPanel"); if (!p) return;
-  const open = !p.classList.toggle("hidden");
+  const open = typeof force === "boolean" ? force : p.classList.contains("hidden");
+  p.classList.toggle("hidden", !open);
+  $("#wishPane")?.classList.toggle("hidden", !open);
+  $("#resultsPane")?.classList.toggle("hidden", open);
   $("#wishToggle")?.classList.toggle("on", open);
+  $("#wishToggle")?.setAttribute("aria-selected", String(open));
+  $("#resultsTab")?.classList.toggle("on", !open);
+  $("#resultsTab")?.setAttribute("aria-selected", String(!open));
   if (open) renderWishlist();
 }
 
@@ -2256,13 +2313,23 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
       b.style.background = colorFor(c);
       b.style.top = (y(m.a) + 1) + "px";
       b.style.height = h + "px";
-      b.style.left = `calc(${m.lane / m.lanes * 100}% + 1px)`;
-      b.style.width = `calc(${100 / m.lanes}% - 2px)`;
+      // phones: side-by-side lanes would be ~26px wide; stack full width instead
+      const stack = conflicts && m.lanes > 1 && narrowGrid();
+      b.style.left = stack ? "1px" : `calc(${m.lane / m.lanes * 100}% + 1px)`;
+      b.style.width = stack ? "calc(100% - 2px)" : `calc(${100 / m.lanes}% - 2px)`;
+      if (stack) b.style.zIndex = String(2 + m.lane);
+      if (stack) b.append(el("span", { className: "b-clash" }, `겹침 ${m.lanes}`));
       b.append(el("div", { className: "b-name" }, c.name));
       if (h > 34) b.append(el("small", {}, `${hhmm(m.a)}~${hhmm(m.b)}`));
       if (h > 52 && c.professor) b.append(el("small", { className: "ttx-prof" }, c.professor));
       if (decorate) decorate(b, m, h);
-      b.addEventListener("click", () => openDetail(c));   // open the detail drawer
+      b.addEventListener("click", () => {             // open the detail drawer
+        if (!(conflicts && m.lanes > 1 && narrowGrid())) return openDetail(c);
+        // stacked: list every class meeting at this time on this day
+        const same = packedByDay[d].filter((o) => o.a < m.b && m.a < o.b);
+        showToast(`${DAYS[d]} ${hhmm(m.a)}~${hhmm(m.b)} 겹침`, same.map((o) => ({
+          label: o.c.name, onClick: () => openDetail(o.c) })), { sticky: true });
+      });
       activatable(b, `${c.name} ${DAYS[d]} ${hhmm(m.a)}~${hhmm(m.b)}`);
       col.append(b);
     }
@@ -2272,6 +2339,7 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
   return { head, ttx };
 }
 
+function narrowGrid() { return window.matchMedia?.("(max-width: 760px)").matches; }
 function renderTTNow() {
   const grid = $("#ttGrid"); grid.replaceChildren();
   // credits are stored as plain numbers, so the total is a direct sum (null = 0)
@@ -2309,8 +2377,9 @@ function renderTTNow() {
   const { head, ttx } = paintWeekGrid(meetings, { dayN, startMin, endMin,
     column: (d, col, y) => {
       for (const m of preview.filter((x) => x.day === d)) {
-        const pb = el("div", { className: "ttx-block preview",
-          title: `${hoverPreview.name} (미리보기)` }, "미리보기");
+        const clash = meetings.some((o) => o.day === d && o.a < m.b && m.a < o.b);
+        const pb = el("div", { className: "ttx-block preview" + (clash ? " clash" : ""),
+          title: `${hoverPreview.name} (미리보기)` }, clash ? "미리보기 · 겹침" : "미리보기");
         pb.style.top = (y(m.a) + 1) + "px";
         pb.style.height = Math.max(20, (m.b - m.a) / 60 * HOUR_PX - 2) + "px";
         pb.style.left = "1px"; pb.style.width = "calc(100% - 2px)";
@@ -2367,12 +2436,14 @@ function renderTTList() {
   box.replaceChildren();
   if (!timetable.length) return;
   box.append(el("div", { className: "tt-list-h" }, `담은 강좌 ${timetable.length}`));
+  const busy = timetableBusy();
   for (const c of timetable) {
     const times = slotSummary(c.slots);
-    const meta = (c.professor ? c.professor + " · " : "")
+    const meta = (c.manual ? "" : `${c.lt_no ? c.lt_no + "분반 · " : ""}${c.professor || "교수 미정"} · `)
       + (c.credits != null ? c.credits + "학점 · " : "")
       + (times.length ? times.join(", ") : "시간미정 TBA")
-      + (c.manual ? " · 직접추가" : "");
+      + (c.manual ? " · 직접추가" : "")
+      + (!c.removed && overlapsBusy(c, busy) ? " · ⚠ 시간 겹침" : "");
     const row = el("div", { className: "tt-li" + (c.removed ? " removed" : "") },
       el("span", { className: "li-dot" }),
       el("div", { className: "li-text", onclick: () => openDetail(c) },
@@ -4325,15 +4396,16 @@ function renderWatchList() {
     : "사이트가 열려 있는 동안 10분마다 확인합니다. 브라우저 알림이 꺼져 있어 화면 안에만 표시됩니다.";
 }
 let _toastTimer = 0;
-function showToast(text, action) {
+function showToast(text, actions, { sticky = false } = {}) {
   let t = $("#toast");
   if (!t) { t = el("div", { id: "toast", className: "toast", role: "status", "aria-live": "polite" }); document.body.append(t); }
   t.replaceChildren(text);
-  if (action) t.append(el("button", { type: "button", className: "toast-act",
-    onclick: () => { t.classList.remove("show"); action.onClick(); } }, action.label));
+  for (const action of [].concat(actions || []))
+    t.append(el("button", { type: "button", className: "toast-act",
+      onclick: () => { t.classList.remove("show"); clearTimeout(_toastTimer); action.onClick(); } }, action.label));
   t.classList.add("show");
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => t.classList.remove("show"), 6000);
+  if (!sticky) _toastTimer = setTimeout(() => t.classList.remove("show"), 6000);
 }
 
 // ---------- theme (system / light / dark) ----------
@@ -4812,7 +4884,8 @@ function init() {
   $("#clearTT").addEventListener("click", clearTT);
   $("#undoBtn").addEventListener("click", undo);
   $("#redoBtn").addEventListener("click", redo);
-  $("#wishToggle").addEventListener("click", toggleWishPanel);
+  $("#wishToggle").addEventListener("click", () => toggleWishPanel(true));
+  $("#resultsTab")?.addEventListener("click", () => toggleWishPanel(false));
   $("#wishExport").addEventListener("click", exportWishlist);
   $("#wishImport").addEventListener("click", () => $("#wishImportFile").click());
   $("#wishImportFile").addEventListener("change", (e) => {
@@ -4860,6 +4933,11 @@ function init() {
     if (lastFilters) copyLink(shareUrl(searchHash(lastFilters)), e.currentTarget);
   });
   $("#retrySearch")?.addEventListener("click", doSearch);
+  window.matchMedia?.("(max-width: 760px)").addEventListener?.("change", () => renderTT());
+  $("#timedQuick")?.addEventListener("change", (e) => {   // mirrors 상세 검색 '시간 배정만'
+    if ($("#timedOnly")) $("#timedOnly").checked = e.target.checked;
+    doSearch();
+  });
   $("#showTimetable")?.addEventListener("click", jumpToTimetable);
   $("#backToSearch")?.addEventListener("click", backToSearch);
   window.addEventListener("scroll", () => requestAnimationFrame(updateJumpButtons), { passive: true });

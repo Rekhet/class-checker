@@ -27,19 +27,16 @@ class SearchCartDisplayTests(WebTestCase):
             page.fill("#name", target["name"])
             page.click("#searchForm button[type=submit]")
             expected = f"장바구니 {target['cart']}"
-            expected_rate = (
-                f"경쟁률 {target['cart'] / target['quota']:.2f}:1"
-                f" ({target['cart']}/{target['quota']})"
-            )
+            expected_rate = f"경쟁률 {target['cart'] / target['quota']:.2f}:1"
             page.wait_for_function(
-                "expected => [...document.querySelectorAll('#results .rmeta')]"
+                "expected => [...document.querySelectorAll('#results .rseats')]"
                 ".some((node) => node.textContent.includes(expected.cart) && "
                 "node.textContent.includes(expected.rate))",
                 arg={"cart": expected, "rate": expected_rate},
                 timeout=10000,
             )
 
-            result_text = page.locator("#results .rmeta").all_text_contents()
+            result_text = page.locator("#results .rseats").all_text_contents()
             self.assertTrue(any(expected in text for text in result_text))
             self.assertTrue(any(expected_rate in text for text in result_text))
 
