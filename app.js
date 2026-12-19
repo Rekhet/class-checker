@@ -724,7 +724,8 @@ function nameScore(name, q) {
 }
 function matchRow(c, f) {
   const has = (hay, needle) => (hay || "").toLowerCase().includes(needle.toLowerCase());
-  if (f.name && nameScore(c.name, f.name) === 0 && !has(c.professor, f.name)) return false;
+  if (f.name && nameScore(c.name, f.name) === 0 && !has(c.professor, f.name)
+      && !has(c.sbjt_cd, f.name)) return false;
   if (f.department && !has(c.department, f.department)) return false;
   if (f.grades?.length && !f.grades.includes(gradeBucket(c.grade))) return false;
   const cls = c.classification || [];
@@ -1298,6 +1299,35 @@ async function loadMore() {
   updateResultMeta();
 }
 
+// 0 results: say so in the list and offer the next step
+function renderNoResults(f) {
+  const ul = $("#results"); if (!ul) return;
+  const acts = [];
+  if (f.name) acts.push(el("button", { type: "button", className: "wish-mini", onclick: () => {
+    location.hash = "explore";
+    const q = $("#exploreQ");
+    if (q) { q.value = f.name; q.dispatchEvent(new Event("input")); }
+  } }, "강의탐색에서 전체 학기로 찾기"));
+  const advanced = hasOtherFilters({ ...f, name: "" }) || f.credits != null || !!f.room
+    || f.englishOnly || f.emptyOnly || f.timedOnly;
+  if (advanced) acts.push(el("button", { type: "button", className: "wish-mini", onclick: () => {
+    clearAdvancedFilters(); doSearch();
+  } }, "상세 조건 해제"));
+  const scope = f.year && f.term ? semLabel(`${f.year}|${f.term}`) : "선택한 범위";
+  ul.replaceChildren(el("li", { className: "no-results" },
+    el("div", {}, `${scope}에는 ${f.name ? `‘${f.name}’에 맞는 ` : ""}강좌가 없습니다.`),
+    ...(acts.length ? [el("div", { className: "nr-acts" }, ...acts)] : [])));
+}
+// clear the 상세 검색 conditions, keeping the name, year and term
+function clearAdvancedFilters() {
+  const form = $("#searchForm");
+  for (const ctl of $$("#advFilters input, #advFilters select")) {
+    if (["year", "term"].includes(ctl.name || ctl.id)) continue;
+    if (ctl.type === "checkbox") ctl.checked = false; else ctl.value = "";
+  }
+  for (const chip of $$("#advFilters .chip-tog.on")) { chip.classList.remove("on"); chip.setAttribute("aria-pressed", "false"); }
+  form?.dispatchEvent(new Event("change"));
+}
 function updateResultMeta() {
   const loaded = lastResults.length;
   $("#resultCount").textContent = `${loaded} / ${searchTotal}건 검색됨`;
@@ -1311,7 +1341,8 @@ function updateResultMeta() {
     ? `${loaded}건 표시 · 일부 학기 자료를 불러오지 못했습니다`
     : "강좌 자료를 불러오지 못했습니다";
   $("#retrySearch")?.classList.toggle("hidden", !unavailable);
-  for (const id of ["expXlsx", "expCsv"]) if ($("#" + id)) $("#" + id).disabled = unavailable || !f;
+  if (!unavailable && f && searchTotal === 0) renderNoResults(f);
+  for (const id of ["expXlsx", "expCsv"]) if ($("#" + id)) $("#" + id).disabled = unavailable || !f || !searchTotal;
   $("#loadMore").classList.toggle("hidden", loaded >= searchTotal);
   $("#shareSearch")?.classList.toggle("hidden", lastFilters === null);
 }
@@ -2094,7 +2125,11 @@ function renderDetail() {
   kv("구분", cls.length
     ? el("div", { className: "d-chips" }, ...cls.map((x) => el("span", { className: "d-chip" }, x)))
     : "-");
-  kv("코드", `${c.sbjt_cd || ""}(${c.lt_no || ""})`);
+  kv("코드", c.term !== "MANUAL" && c.sbjt_cd
+    ? el("span", {}, `${c.sbjt_cd}(${c.lt_no || ""}) `,
+        el("a", { className: "d-hist", href: "#code/" + encodeURIComponent(c.sbjt_cd),
+          onclick: () => closeDetail(false) }, "개설 이력"))
+    : `${c.sbjt_cd || ""}(${c.lt_no || ""})`);
   if (c.room) kv("강의실", el("span", {}, roomLinks(c.room)));
   if (c.grading)
     kv("평가방식", c.grading + (c.grading_switch === "Y" ? " · 전환가능" : ""));
@@ -2114,21 +2149,6 @@ function renderDetail() {
     seatRows.append(el("div", { className: "d-row" },
       el("span", {}, k), el("span", { className: "v" }, String(v)))));
   body.append(seatRows);
-
-  const lines = [];
-  for (const s of (c.slots || [])) {
-    if (s.day_index == null || !s.start_time) continue;
-    lines.push([DAYS[s.day_index], `${s.start_time}~${s.end_time || ""}`]);
-  }
-  body.append(el("div", { className: "d-section" }, "수업 시간"));
-  const slotRows = el("div", { className: "d-rows" });
-  (lines.length ? lines : [["—", "시간미정"]]).forEach(([d, t]) =>
-    slotRows.append(el("div", { className: "d-slot" },
-      el("span", { className: "day" }, d), el("span", { className: "time" }, t))));
-  body.append(slotRows);
-
-  if (c.term !== "MANUAL" && c.sbjt_cd) body.append(syllabusBlock(c));
-
   if (c.term !== "MANUAL" && c.sbjt_cd) {
     const key = `${c.sbjt_cd}(${c.lt_no})`;
     const meta = _dataIndex?.terms.find((t) => t.year === c.year && t.term === c.term);
@@ -2147,10 +2167,26 @@ function renderDetail() {
     body.append(links);
   }
 
+  const lines = [];
+  for (const s of (c.slots || [])) {
+    if (s.day_index == null || !s.start_time) continue;
+    lines.push([DAYS[s.day_index], `${s.start_time}~${s.end_time || ""}`]);
+  }
+  body.append(el("div", { className: "d-section" }, "수업 시간"));
+  const slotRows = el("div", { className: "d-rows" });
+  (lines.length ? lines : [["—", "시간미정"]]).forEach(([d, t]) =>
+    slotRows.append(el("div", { className: "d-slot" },
+      el("span", { className: "day" }, d), el("span", { className: "time" }, t))));
+  body.append(slotRows);
+
+  if (c.term !== "MANUAL" && c.sbjt_cd) body.append(syllabusBlock(c));
+
+
   const foot = el("div", { className: "d-foot" },
     el("button", {
       className: "d-toggle" + (added ? " remove" : ""),
-      textContent: added ? "시간표에서 빼기" : "이 시간표에 담기",
+      textContent: added ? "시간표에서 빼기"
+        : (!c.manual && c.year && semKey(c) !== meta.cur ? `${semLabel(semKey(c))} 시간표에 담기` : "이 시간표에 담기"),
       onclick: () => { added ? removeFromTT(c) : addToTT(c); },   // renderDetail re-runs via the mutators
     }));
 
@@ -2913,7 +2949,11 @@ async function loadTrendTerm() {
     updateTrendWinNav();
     setTrendPickerEnabled(false);
     renderTrendFeed();
-    showTrendMsg("이 학기는 아직 수집된 인원 데이터가 없습니다.");
+    const prev = _newestTermWith(idx.terms, (t) => !!t.trend, `${year}|${term}`);
+    showTrendMsg("이 학기는 아직 수집된 인원 데이터가 없습니다.", prev && {
+      label: `${prev.label} 보기`,
+      onClick: () => { const sel = $("#trendTerm"); sel.value = `${prev.year}|${prev.term}`; loadTrendTerm(); },
+    });
     return;
   }
   showTrendMsg("불러오는 중…");
@@ -3085,9 +3125,46 @@ function pickTrendClass(c) {
   drawTrendChart();
 }
 
-function showTrendMsg(t) {
-  const m = $("#trendMsg"); if (m) { m.textContent = t; m.classList.remove("hidden"); }
+// '강의 상세' / '담기' for the charted class, resolved from the term's catalog
+async function _wireTrendCourseButtons(key) {
+  const det = $("#trendDetail"), add = $("#trendAdd");
+  if (!det || !add) return;
+  det.classList.add("hidden"); add.classList.add("hidden");
+  const m = /^(.*)\((\w+)\)$/.exec(key || ""); if (!m) return;
+  const { year, term } = _trend;
+  const [row] = await lookupLocal([[year, term, m[1], m[2]]]).catch(() => []);
+  if (!row || _trend.key !== key) return;
+  det.onclick = () => openDetail(row);
+  const added = timetable.some((x) => classKey(x) === classKey(row));
+  add.textContent = added ? "담김 ✓" : (semKey(row) !== meta.cur ? `${semLabel(semKey(row))} 시간표에 담기` : "담기");
+  add.disabled = added;
+  add.onclick = () => { addToTT(row); _wireTrendCourseButtons(key); };
+  det.classList.remove("hidden"); add.classList.remove("hidden");
+}
+// meeting times per "code(lt)" for the feed, from the term's class file
+const _trendTimes = new Map();   // "year|term" -> Map(key -> "월 09:00~10:15, …")
+async function trendTimesFor(year, term) {
+  const k = `${year}|${term}`;
+  if (!_trendTimes.has(k)) {
+    const rows = await termRows(year, term);
+    _trendTimes.set(k, new Map(rows.map((c) => [`${c.sbjt_cd}(${c.lt_no})`, slotSummary(c.slots).join(", ")])));
+  }
+  return _trendTimes.get(k);
+}
+function showTrendMsg(t, action) {
+  const m = $("#trendMsg");
+  if (m) {
+    m.replaceChildren(t);
+    if (action) m.append(" ", el("button", { type: "button", className: "wish-mini",
+      onclick: action.onClick }, action.label));
+    m.classList.remove("hidden");
+  }
   setTrendChartVisible(false);
+}
+// newest term (by calendar) that satisfies `has`, other than `exceptKey`
+function _newestTermWith(terms, has, exceptKey) {
+  return terms.filter((t) => `${t.year}|${t.term}` !== exceptKey && has(t))
+    .sort((a, b) => semRankKey(`${b.year}|${b.term}`) - semRankKey(`${a.year}|${a.term}`))[0] || null;
 }
 function setTrendChartVisible(on) {
   $("#trendChartWrap")?.classList.toggle("hidden", !on);
@@ -3216,6 +3293,16 @@ function drawTrendChart() {
       label: disp, seats: q != null && a != null ? q - a : null }, "wish-mini"));
   } else if (slot) slot.replaceChildren();
   $("#trendTitle").textContent = disp + (_trend.data && _trend.data.closed ? " · 마감" : "");
+  // the newest values, always visible (the tooltip needs a hover/tap)
+  const last = (arr) => { for (let i = (arr || []).length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
+  const nowA = last(s.a), nowQ = last(s.q), nowE = last(s.e);
+  const nowParts = [];
+  if (nowA != null) nowParts.push(`신청 ${nowA}${nowQ != null ? ` / 정원 ${nowQ}` : ""}`);
+  if (nowQ != null && nowA != null) nowParts.push(`여석 ${Math.max(0, nowQ - nowA)}`);
+  if (nowE != null) nowParts.push(`수강 ${nowE}`);
+  if ($("#trendNow")) $("#trendNow").textContent = nowParts.length
+    ? `${nowParts.join(" · ")} (${fmtTsFull(t[n - 1], tz)} 기준)` : "";
+  _wireTrendCourseButtons(key);
   renderTrendLegend(s, visible);
   setTrendChartVisible(true);
 
@@ -3421,6 +3508,8 @@ async function renderTrendFeed(e) {
   const list = $("#trendFeedList");
   const arrow = (from, to) => (from == null || from === to ? `${to ?? "—"}` : `${from} → ${to}`);
   const byKey = new Map(_trend.classes.map((c) => [c.key, c]));
+  const times = _trend.year ? await trendTimesFor(_trend.year, _trend.term) : new Map();
+  if (token !== _feedRender) return;
   const start = more ? list.querySelectorAll("li:not(.tf-empty)").length : 0;
   if (!more) list.replaceChildren();
   for (const it of items.slice(start, shown)) {
@@ -3431,7 +3520,9 @@ async function renderTrendFeed(e) {
         pickTrendClass(c);
         $("#trendChartWrap")?.scrollIntoView({ block: "center" });
       } }, c ? c.label : it.key);
+    const when = times.get(it.key);
     list.append(el("li", {}, btn,
+      ...(when ? [el("span", { className: "tf-when" }, when)] : []),
       el("span", { className: "tf-seat" + (it.s1 > 0 ? " open" : "") }, `여석 ${arrow(it.s0, it.s1)}`
         + (it.now != null && it.now !== it.s1 ? ` · 현재 ${it.now}` : "")),
       el("span", { className: "tf-num" }, `신청 ${arrow(it.a0, it.a1)} · 수강 ${arrow(it.e0, it.e1)}`),
@@ -4512,7 +4603,19 @@ async function renderRoomsFinder() {
   const sum = $("#roomsSummary"), box = $("#roomsResults");
   box.replaceChildren();
   if (!meetings.size) {
-    sum.textContent = "이 학기는 아직 강의실이 공개되지 않았습니다. 시간표가 공개되면 자동으로 채워집니다.";
+    sum.replaceChildren("이 학기는 아직 강의실이 공개되지 않았습니다. 시간표가 공개되면 자동으로 채워집니다.");
+    const idx = await dataIndex();
+    const cands = idx.terms.filter((t) => `${t.year}|${t.term}` !== q.term)
+      .sort((a, b) => semRankKey(`${b.year}|${b.term}`) - semRankKey(`${a.year}|${a.term}`));
+    for (const t of cands.slice(0, 4)) {           // the newest few: one usually has rooms
+      const key = `${t.year}|${t.term}`;
+      if ((await roomMeetingsFor(key)).size) {
+        if (token !== _roomsRender) return;
+        sum.append(" ", el("button", { type: "button", className: "wish-mini", onclick: () => {
+          roomsState.term = key; $("#roomTerm").value = key; renderRoomsFinder(); } }, `${t.label} 보기`));
+        break;
+      }
+    }
     return;
   }
   const free = freeRooms(meetings, pool, q);
@@ -5007,15 +5110,31 @@ function renderCodeDetail(sbjt_cd) {
   const table = el("div", { className: "ex-hist" });
   const rows = c.o.slice().sort((a, b) => exTermChrono(b[0]) - exTermChrono(a[0]));  // newest-first
   let prevTerm = null;
+  const inTT = new Set(timetable.map(classKey));
   for (const o of rows) {
-    const cls = "ex-hrow" + (prevTerm !== null && o[0] !== prevTerm ? " ex-sem-start" : "");
+    const cls = "ex-hrow ex-hrow-open" + (prevTerm !== null && o[0] !== prevTerm ? " ex-sem-start" : "");
     prevTerm = o[0];
-    table.append(el("div", { className: cls },
+    const [y, t] = _EX.terms[o[0]] || [];
+    const ref = { year: y, term: t, sbjt_cd, lt_no: o[5] || "", name: curName };
+    const row = el("div", { className: cls },
       el("span", { className: "ex-h-sem" }, exSemLabel(o[0])),
       el("span", { className: "ex-h-prof" }, exProfLinks(o)),
       el("span", { className: "ex-h-dept" }, _EX.depts[o[3]] || "정보 없음"),
       el("span", { className: "ex-h-sec" }, o[5] || "-"),
-      el("span", { className: "ex-h-cr" }, (o[4] || 0) + "학점")));
+      el("span", { className: "ex-h-cr" }, (o[4] || 0) + "학점"));
+    // the row opens that section's detail (it has 담기); links inside keep their own target
+    row.addEventListener("click", (e) => { if (!e.target.closest("a, button")) openDetail(ref); });
+    activatable(row, `${exSemLabel(o[0])} ${o[5] || ""}분반 상세 보기`);
+    if (`${y}|${t}` === meta.cur) {      // the timetable's semester: add straight from here
+      const added = inTT.has(classKey(ref));
+      row.append(el("button", { type: "button", className: "radd ex-add" + (added ? " added" : ""),
+        disabled: added, title: added ? "이미 추가됨" : "시간표에 추가",
+        onclick: async () => {
+          const [full] = await lookupLocal([[y, t, sbjt_cd, ref.lt_no]]);
+          if (full) { addToTT(full); renderCodeDetail(sbjt_cd); }
+        } }, added ? "✓" : "담기"));
+    }
+    table.append(row);
   }
 
   box.replaceChildren(header, rename, links, table);

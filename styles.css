@@ -633,7 +633,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .ex-code-links:empty { display: none; }
 
 .ex-hist { margin-top: 12px; display: flex; flex-direction: column; gap: 1px; }
-.ex-hrow { display: grid; grid-template-columns: 110px 1fr auto 52px 60px; gap: 10px; align-items: baseline;
+.ex-hrow { display: grid; grid-template-columns: 110px 1fr auto 52px 60px auto; gap: 10px; align-items: baseline;
   padding: 6px 8px; border-top: 1px solid var(--cp-line); font-variant-numeric: tabular-nums; }
 .ex-hrow:first-child { border-top: none; }
 .ex-hrow.ex-sem-start { border-top-width: 2px; border-top-color: var(--cp-ink); }
@@ -829,3 +829,17 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
 .search-exports { display: flex; align-items: center; justify-content: flex-end; gap: 6px;
   margin: 4px 18px 0; font-size: 12px; color: var(--cp-muted); }
 .search-exports button:disabled { opacity: .45; cursor: default; }
+
+/* explore history rows open the section; the timetable's term can be added in place */
+.ex-hrow-open { cursor: pointer; }
+.ex-hrow-open:hover { background: var(--cp-soft); }
+.ex-hrow .ex-add { justify-self: end; padding: 3px 10px; }
+.d-hist { margin-left: 6px; font-size: 12px; }
+
+.trend-now { font-size: 13px; color: var(--cp-ink); margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+.trend-now:empty { display: none; }
+.tf-when { font-size: 12px; color: var(--cp-muted); }
+
+.no-results { list-style: none; padding: 22px 18px; color: var(--cp-muted); font-size: 13px; }
+.no-results .nr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#trendMsg .wish-mini, #roomsSummary .wish-mini { margin-left: 6px; }
