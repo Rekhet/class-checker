@@ -138,8 +138,9 @@ class AlertExtensionTests(WebTestCase):
             # the option persists
             self.assertTrue(page.evaluate(
                 "() => JSON.parse(localStorage.getItem('snu_seat_watch')).opts.skipConflicts === false"))
-            page.click("#watchClearAll")
-            self.assertEqual(page.evaluate("() => Object.keys(_watch.items).length"), 0)
+            page.click("#watchClearAll")         # asks in-page instead of window.confirm
+            page.locator("#toast .toast-act", has_text="모두 해제").click()
+            page.wait_for_function("() => Object.keys(_watch.items).length === 0")
 
         self._run(steps, goto=self.base + link, setup=_alert_setup(payload))
 

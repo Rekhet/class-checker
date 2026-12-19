@@ -23,10 +23,12 @@ window.SEARCH_DEFAULT_TERM = "spring";
 window.DEFAULT_SEMESTER_YEAR = "2027";
 window.DEFAULT_SEMESTER_TERM = "spring";
 
-// Default calendar (.ics) export range. "YYYY-MM-DD" each; empty = today / +16 weeks.
-// 2027 1학기: left empty until SNU publishes the 2027 개강·종강 dates.
-window.ICS_DEFAULT_START = "";
-window.ICS_DEFAULT_END = "";
+// Calendar (.ics / Google Calendar) range per semester: "year|term code" -> [개강, 종강]
+// ("YYYY-MM-DD"). A semester missing here starts empty and the exports ask for dates.
+// 2027 1학기: add once SNU publishes the 2027 학사일정.
+window.SEMESTER_DATES = {
+  "2026|U000200002U000300002": ["2026-12-22", "2027-01-25"],   // 2026 겨울학기
+};
 
 // How many timetable sheets to keep in memory at once (LRU). Others are flushed to
 // localStorage and loaded on demand — keeps memory bounded with many sheets. Min 2.
