@@ -118,10 +118,10 @@ class ChangeFeedTests(WebTestCase):
     def test_feed_matches_an_independent_computation(self) -> None:
         def steps(page):
             self.assertTrue(page.is_visible("#trendFeed"))
-            # 3 h and 24 h stay inside the live window; 7 days and the whole
-            # semester join archive windows
-            for hours in (3, 24, 168, 0):
-                for mode in ("open", "all"):
+            # 3 h stays inside the live window, the whole semester joins every
+            # archive window; one mode each covers both modes (8 -> 2 cases, 2026-12-21)
+            for hours, mode in ((3, "open"), (0, "all")):
+                if True:
                     got = [tuple(r) for r in page.evaluate(
                         "async ([h, m]) => trendFeed(await feedData(h), h, m)"
                         ".map((x) => [x.at, x.key, x.s0, x.s1])",

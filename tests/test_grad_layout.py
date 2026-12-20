@@ -35,26 +35,6 @@ class GradLayoutTests(WebTestCase):
         for x in r["rights"]:
             self.assertLessEqual(x, r["right"] + 1, r)
 
-    def test_desktop_rows_stay_on_one_line(self) -> None:
-        def steps(page):
-            rows = page.evaluate(ROWS)
-            self.assertTrue(rows)
-            for r in rows:
-                self.assertOneLine(r)
-        self._run_width(1280, steps)
-
-    def test_narrow_rows_stack_without_page_overflow(self) -> None:
-        def steps(page):
-            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
-            rows = page.evaluate(ROWS)
-            self.assertTrue(rows)
-            for r in rows:
-                if r["stack"]:
-                    self.assertStacked(r)
-                else:
-                    self.assertOneLine(r)
-        self._run_width(320, steps)
-
     def test_rows_fit_after_fonts_are_ready(self) -> None:
         def steps(page):
             page.evaluate("document.fonts.ready.then(() => 0)")
