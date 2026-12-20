@@ -225,5 +225,61 @@ class TouchHeaderCalendarTests(WebTestCase):
         self._run(steps, goto=self.base, viewport={"width": 1400, "height": 900})
 
 
+class TrendRoomsGradTests(WebTestCase):
+    def test_trend_and_rooms_terms_are_newest_first(self) -> None:
+        def steps(page):
+            for h, sel in (("#trend", "#trendTerm"), ("#rooms", "#roomTerm")):
+                page.evaluate("(h) => { location.hash = h; }", h)
+                page.wait_for_function("(s) => document.querySelector(s)?.options.length > 3", arg=sel)
+                ranks = page.evaluate("(s) => [...document.querySelector(s).options].map((o) => semRankKey(o.value))", sel)
+                self.assertEqual(ranks, sorted(ranks, reverse=True), h)
+        self._run(steps, goto=self.base)
+
+    def test_rooms_now_moves_to_the_current_semester(self) -> None:
+        def steps(page):
+            page.evaluate("() => { location.hash = 'rooms'; }")
+            page.wait_for_function("() => document.querySelector('#roomTerm')?.options.length > 3")
+            page.select_option("#roomTerm", "|".join(SPRING))
+            page.click("#roomNow")
+            self.assertEqual(page.input_value("#roomTerm"), "|".join(WINTER))   # status "current"
+        self._run(steps, goto=self.base)
+
+    def test_trend_all_span_shades_collection_gaps(self) -> None:
+        def steps(page):
+            page.wait_for_function(
+                "(v) => [...(document.querySelector('#trendTerm')?.options || [])].some((o) => o.value === v)",
+                arg="|".join(FALL))
+            page.select_option("#trendTerm", "|".join(FALL))
+            page.wait_for_function("() => !!_trend.live && _trend.term === 'U000200002U000300001'")
+            page.select_option("#trendFeedMode", "all")
+            page.select_option("#trendFeedHours", "0")
+            page.wait_for_selector("#trendFeedList .tf-name")
+            page.locator("#trendFeedList .tf-name").first.click()
+            page.wait_for_selector("#trendChart svg")
+            if not page.evaluate("() => _trend.all"):
+                page.click("#trendAll")
+            page.wait_for_function("() => _trend.all === true", timeout=30000)
+            page.wait_for_timeout(300)
+            gaps = page.evaluate("() => _trend.t.some((x, i) => i && x - _trend.t[i - 1] > TREND_GAP_SEC)")
+            self.assertTrue(gaps, "fixture expectation: the 2026 2학기 span has collection gaps")
+            self.assertGreater(page.locator("#trendChart rect.trend-gap").count(), 0)
+        self._run(steps, goto=self.base_url + "/index.html#trend")
+
+    def test_grad_counts_english_classes_from_the_timetable(self) -> None:
+        def steps(page):
+            page.wait_for_function("() => typeof switchSemester === 'function' && meta.cur")
+            page.evaluate("(k) => switchSemester(k)", "|".join(FALL))
+            search_in_term(page, *FALL, "", checkbox=("#englishOnly", True))
+            page.locator("#results > li .radd").first.click()
+            page.wait_for_function("() => timetable.length === 1")
+            page.evaluate("() => _gradSetPick(meta.cur, activeId())")
+            page.evaluate("() => { location.hash = 'grad'; }")
+            page.wait_for_selector(".gm-major")
+            page.locator(".gm-major").first.select_option("통계학과")
+            page.wait_for_function("() => document.querySelector('#gradBody').textContent.includes('시간표의 영어강의 1과목')")
+            self.assertNotIn("강의언어 데이터 미수집", page.text_content("#gradBody"))
+        self._run(steps, goto=self.base)
+
+
 if __name__ == "__main__":
     unittest.main()

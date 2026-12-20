@@ -3131,7 +3131,7 @@ async function _initTrend() {
   const sel = $("#trendTerm"); if (!sel) return;
   const idx = await dataIndex();
   sel.replaceChildren();
-  idx.terms.forEach((t) => sel.append(el("option",
+  _termsNewestFirst(idx.terms).forEach((t) => sel.append(el("option",
     { value: `${t.year}|${t.term}` }, `${t.year} ${SEMESTER_LABEL[t.term] || t.term}`)));
   const want = `${(window.SEARCH_DEFAULT_YEAR || "").toString().trim()}|${resolveTermDefault(window.SEARCH_DEFAULT_TERM)}`;
   if ([...sel.options].some((o) => o.value === want)) sel.value = want;
@@ -3497,6 +3497,7 @@ function _nearestPass(t, x) {
   return lo > 0 && x - t[lo - 1] < t[lo] - x ? lo - 1 : lo;
 }
 
+const TREND_GAP_SEC = 6 * 3600;   // longer than this between passes = no collection
 function drawTrendChart() {
   _trendThemeColors();
   const { data, key, t } = _trend;
@@ -3530,6 +3531,15 @@ function drawTrendChart() {
   }
   for (const tick of (span > 0 ? _trendTicks(t0, t[n - 1], tz) : [{ t: t0, label: fmtTs(t0, tz) }]))
     svg.append(svgEl("text", { x: XT(tick.t), y: H - 10, "text-anchor": "middle", "font-size": 10, fill: TREND_FAINT }, tick.label));
+  // spans with no collection (between windows, a stopped collector): shaded + labelled
+  for (let i = 1; i < n; i++) {
+    if (t[i] - t[i - 1] <= TREND_GAP_SEC) continue;
+    const x1 = XT(t[i - 1]), x2 = XT(t[i]);
+    svg.append(svgEl("rect", { class: "trend-gap", x: x1, y: padT, width: Math.max(0, x2 - x1), height: plotH,
+      fill: TREND_GRID, opacity: 0.55 }));
+    if (x2 - x1 >= 48) svg.append(svgEl("text", { x: (x1 + x2) / 2, y: padT + 14, "text-anchor": "middle",
+      "font-size": 10, fill: TREND_FAINT }, "수집 없음"));
+  }
   _trendPath(svg, s.q, X, Y, TREND_FAINT, t, true);                 // quota reference
   for (const def of visible) _trendPath(svg, s[def.k], X, Y, def.color, t, false);
 
@@ -4099,7 +4109,9 @@ async function renderGrad() {
     const m = cat.get(classKey(c)) || {};
     return { name: c.name, sbjt_cd: c.sbjt_cd, credits: Number(m.credits ?? c.credits ?? 0) || 0,
       cls: m.classification || c.classification || [], dept: m.department || c.dept || c.department || "",
-      college: m.college || c.college || "" };
+      college: m.college || c.college || "",
+      // 강의언어: collected from 2026 2학기 on; null/undefined = unknown for that term
+      lang: c.manual ? "" : (m.language ?? null) };
   });
   const areaCodes = await _loadAreaCodes();
   const codeEquiv = await _loadCodeEquiv();
@@ -4414,11 +4426,21 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       const ok = deptGenMet(g);
       extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") }, el("span", {}, (ok ? "✓ " : "○ ") + `${g.name} 필수`)));
     });
-    const engOk = !!(_gradState.eng || {})[blkIdx];
-    extra.append(el("label", { className: "grad-flag eng" + (engOk ? " ok" : "") },
-      el("input", { type: "checkbox", checked: engOk,
-        onchange: (e) => { (_gradState.eng || (_gradState.eng = {}))[blkIdx] = e.target.checked; _gradSave(GRAD_STATE_KEY, _gradState); renderGrad(); } }),
-      el("span", {}, ` 영어진행강좌 ${spec.english_min_courses || 1}과목 이상 이수 (직접 확인 — 강의언어 데이터 미수집)`)));
+    const engMin = spec.english_min_courses || 1;
+    const engFound = rows.filter((r) => r.lang === "영어").length;
+    const engUnknown = rows.filter((r) => r.lang == null).length;
+    if (engFound >= engMin) {
+      extra.append(el("div", { className: "grad-flag ok" },
+        el("span", {}, `✓ 영어진행강좌 ${engMin}과목 이상 이수 (시간표의 영어강의 ${engFound}과목)`)));
+    } else {
+      const engOk = !!(_gradState.eng || {})[blkIdx];
+      const seen = `시간표의 영어강의 ${engFound}과목` +
+        (engUnknown ? ` · 강의언어 정보가 없는 강좌 ${engUnknown}개(2026 1학기 이전)는 직접 확인` : "");
+      extra.append(el("label", { className: "grad-flag eng" + (engOk ? " ok" : "") },
+        el("input", { type: "checkbox", checked: engOk,
+          onchange: (e) => { (_gradState.eng || (_gradState.eng = {}))[blkIdx] = e.target.checked; _gradSave(GRAD_STATE_KEY, _gradState); renderGrad(); } }),
+        el("span", {}, ` 영어진행강좌 ${engMin}과목 이상 이수 (${seen})`)));
+    }
   }
   extra.append(...gradNotesBlock(spec.notes));
   sections.push(extra);
@@ -4855,9 +4877,13 @@ function freeRooms(meetings, pool, q) {
 const roomsState = { term: "", campus: "관악", building: "", day: 0, a: 9 * 60, b: 10 * 60, past: true };
 let _roomsWired = false;
 // Terms that have at least one class file; the default follows the site's semester.
+// the same newest-first order as the 시간표 semester picker
+function _termsNewestFirst(terms) {
+  return terms.slice().sort((a, b) => semRankKey(`${b.year}|${b.term}`) - semRankKey(`${a.year}|${a.term}`));
+}
 async function roomTermOptions() {
   const idx = await dataIndex();
-  return idx.terms.map((t) => ({ value: `${t.year}|${t.term}`, label: t.label }));
+  return _termsNewestFirst(idx.terms).map((t) => ({ value: `${t.year}|${t.term}`, label: t.label, status: t.status }));
 }
 function _roomTimeOptions(sel, value) {
   sel.replaceChildren();
@@ -4896,6 +4922,9 @@ async function wireRooms() {
     rerun(); };
   $("#roomPast").onchange = (e) => { roomsState.past = e.target.checked; rerun(); };
   $("#roomNow").onclick = () => {
+    // 지금 = today's semester too (the index marks it "current")
+    const cur = terms.find((t) => t.status === "current");
+    if (cur && cur.value !== roomsState.term) { roomsState.term = cur.value; termSel.value = cur.value; }
     const d = new Date(), day = (d.getDay() + 6) % 7;
     const m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30;
     const off = day > 5 || m < 8 * 60 || m >= 22 * 60;
