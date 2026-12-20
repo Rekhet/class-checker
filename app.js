@@ -1874,7 +1874,7 @@ function updateJumpButtons() {
   if (!show || !back) return;
   const narrow = stackedLayout(), tt = $(".panel.timetable");
   const ttVisible = tt && tt.getBoundingClientRect().top < window.innerHeight * 0.6;
-  show.hidden = !narrow || ttVisible || !timetable.length;
+  show.hidden = !narrow || ttVisible || !timetable.length || !!detailClass;
   back.hidden = !narrow || _searchScrollY == null;
 }
 
@@ -2154,6 +2154,8 @@ async function openDetail(c) {
   drawer.setAttribute("aria-modal", "true");
   drawer.setAttribute("aria-labelledby", "detailTitle");
   drawer.classList.remove("hidden");
+  document.body.classList.add("detail-open");  // floating button / toast keep off the drawer
+  updateJumpButtons();
   drawer.onkeydown = (event) => {             // keep Tab inside the dialog
     if (event.key !== "Tab") return;
     const nodes = detailFocusables(drawer);
@@ -2172,6 +2174,8 @@ function closeDetail(resetHash = true) {
   $("#detailOverlay").classList.add("hidden");
   $("#detailDrawer").classList.add("hidden");
   $("#detailDrawer").replaceChildren();
+  document.body.classList.remove("detail-open");
+  updateJumpButtons();
   const opener = _detailReturnFocus, key = _detailReturnKey;
   const restore = () => {
     const target = opener?.isConnected ? opener
@@ -2993,6 +2997,8 @@ function exportTTIcs() {
   L.push("END:VCALENDAR");
   const text = L.map(foldIcs).join("\r\n") + "\r\n";
   downloadBlob(new Blob([text], { type: "text/calendar;charset=utf-8" }), "timetable.ics");
+  const skipped = calendarSkipNote();
+  if (skipped) notify(`캘린더 파일을 만들었습니다. ${skipped}`);
 }
 
 // ---------- Google Calendar (client-side GIS token + Calendar API) ----------
@@ -3078,8 +3084,9 @@ async function exportToGoogleCalendar() {
       }
       btn.textContent = `추가 중… ${ok + fail}/${events.length}`;
     }
+    const skipped = calendarSkipNote();
     notify(`Google Calendar 추가: 성공 ${ok}건` +
-      (fail ? `, 실패 ${fail}건\n사유: ${firstErr}` : ""));
+      (fail ? `, 실패 ${fail}건\n사유: ${firstErr}` : "") + (skipped ? `\n${skipped}` : ""));
   } catch (e) {
     // a bad/rejected client id is the common cause — let the user re-enter it
     if (String(e.message || e).includes("client")) localStorage.removeItem("google_client_id");
@@ -5204,17 +5211,47 @@ function init() {
   $("#ttGcal").addEventListener("click", exportToGoogleCalendar);
   $("#ttAddManual").addEventListener("click", () => $("#manualForm").classList.toggle("hidden"));
   $("#manualForm").addEventListener("submit", addManual);
+  for (const id of ["icsStart", "icsEnd"]) {
+    $("#" + id)?.addEventListener("input", updateCalendarNotice);
+    $("#" + id)?.addEventListener("change", rememberSemesterDates);
+  }
   applySemesterDates();
 }
 // calendar range = the semester's 개강~종강 from config.js; unknown -> empty and
 // the exports refuse until the user fills it (no guessed "today + 16 weeks")
+// Dates the user typed are kept per semester (this browser only) and win over config.js.
+const SEM_DATES_KEY = "snu_sem_dates";
+function _typedSemDates() {
+  try { const v = JSON.parse(localStorage.getItem(SEM_DATES_KEY) || "{}"); return v && typeof v === "object" ? v : {}; }
+  catch { return {}; }
+}
 function applySemesterDates() {
-  const [start, end] = (window.SEMESTER_DATES || {})[meta.cur] || [];
+  const [start, end] = _typedSemDates()[meta.cur] || (window.SEMESTER_DATES || {})[meta.cur] || [];
   if ($("#icsStart")) $("#icsStart").value = start || "";
   if ($("#icsEnd")) $("#icsEnd").value = end || "";
-  const note = $("#calendarNotice");
-  if (note) note.textContent = start && end || !meta.cur ? ""
+  updateCalendarNotice();
+}
+function updateCalendarNotice() {
+  const note = $("#calendarNotice"); if (!note) return;
+  const filled = $("#icsStart")?.value && $("#icsEnd")?.value;
+  note.textContent = filled || !meta.cur ? ""
     : `${semLabel(meta.cur)} 개강·종강일을 입력하면 캘린더로 내보낼 수 있습니다.`;
+}
+function rememberSemesterDates() {
+  updateCalendarNotice();
+  if (!meta.cur) return;
+  const start = $("#icsStart")?.value || "", end = $("#icsEnd")?.value || "";
+  const all = _typedSemDates();
+  const official = (window.SEMESTER_DATES || {})[meta.cur] || [];
+  if ((!start && !end) || (start === official[0] && end === official[1])) delete all[meta.cur];
+  else all[meta.cur] = [start, end];
+  try { localStorage.setItem(SEM_DATES_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+}
+// classes a calendar export leaves out (no meeting time yet)
+function calendarSkipNote() {
+  const tba = timetable.filter((c) => !c.removed && !timedMeetings(c).length);
+  if (!tba.length) return "";
+  return `시간미정 강좌 ${tba.length}개는 넣지 않았습니다: ${tba.slice(0, 3).map((c) => c.name).join(", ")}${tba.length > 3 ? ` 외 ${tba.length - 3}개` : ""}`;
 }
 // force all coalesced renders + the deferred meta write to run NOW. Used by PNG export
 // (reads live DOM geometry) and on page hide (so a pending meta write isn't lost).

@@ -165,5 +165,65 @@ class SearchDisplayTests(WebTestCase):
         self._run(steps)
 
 
+class TouchHeaderCalendarTests(WebTestCase):
+    def test_typed_dates_are_kept_per_semester(self) -> None:
+        def steps(page):
+            page.wait_for_function("() => typeof switchSemester === 'function' && meta.cur")
+            page.evaluate("(k) => switchSemester(k)", "|".join(SPRING))
+            self.assertNotEqual(page.text_content("#calendarNotice"), "")
+            page.fill("#icsStart", "2027-03-02")
+            page.fill("#icsEnd", "2027-06-15")
+            page.dispatch_event("#icsEnd", "change")
+            self.assertEqual(page.text_content("#calendarNotice"), "")
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("() => typeof switchSemester === 'function' && meta.cur")
+            page.evaluate("(k) => switchSemester(k)", "|".join(SPRING))
+            self.assertEqual(page.input_value("#icsStart"), "2027-03-02")
+            self.assertEqual(page.input_value("#icsEnd"), "2027-06-15")
+            # another semester keeps its own (official) dates
+            page.evaluate("(k) => switchSemester(k)", "|".join(WINTER))
+            self.assertEqual(page.input_value("#icsStart"), "2026-12-22")
+        self._run(steps, goto=self.base)
+
+    def test_calendar_export_names_the_tba_classes_left_out(self) -> None:
+        def steps(page):
+            page.wait_for_function("() => typeof addToTT === 'function' && meta.cur")
+            page.evaluate("(k) => switchSemester(k)", "|".join(WINTER))
+            page.evaluate("(c) => addToTT(c)", _manual("시간 있음", "M-T", "09:00", "10:00"))
+            tba = _manual("시간 미정 수업", "M-U", "09:00", "10:00"); tba["slots"] = []
+            page.evaluate("(c) => addToTT(c)", tba)
+            with page.expect_download():
+                page.click("#ttIcs")
+            page.wait_for_function("() => document.querySelector('#toast').textContent.includes('시간미정 강좌 1개')")
+            self.assertIn("시간 미정 수업", page.text_content("#toast"))
+        self._run(steps, goto=self.base, accept_downloads=True)
+
+    def test_drawer_hides_the_floating_button_and_lifts_the_toast(self) -> None:
+        def steps(page):
+            search_in_term(page, *FALL, "F37.202")
+            page.locator("#results > li .radd").first.click()
+            page.wait_for_function("() => timetable.length === 1")
+            page.locator("#results > li").nth(1).click()
+            page.wait_for_selector("#detailDrawer:not(.hidden) #detailTitle")
+            self.assertTrue(page.is_hidden("#showTimetable"))
+            page.evaluate("() => showToast('x')")
+            top = page.evaluate("() => document.querySelector('#toast').getBoundingClientRect().top")
+            self.assertLess(top, 200)
+            sizes = page.evaluate("() => { const r = document.querySelector('#detailDrawer .d-close').getBoundingClientRect(); return [r.width, r.height]; }")
+            self.assertGreaterEqual(min(sizes), 44)
+        self._run(steps, goto=self.base, **PHONE)
+
+    def test_theme_button_keeps_the_right_edge_on_other_tabs(self) -> None:
+        def steps(page):
+            page.wait_for_selector("#themeToggle")
+            xs = []
+            for h in ("#timetable", "#explore", "#trend"):
+                page.evaluate("(h) => { location.hash = h; }", h)
+                page.wait_for_timeout(200)
+                xs.append(page.evaluate("() => document.querySelector('#themeToggle').getBoundingClientRect().right"))
+            self.assertLess(max(xs) - min(xs), 2, xs)
+        self._run(steps, goto=self.base, viewport={"width": 1400, "height": 900})
+
+
 if __name__ == "__main__":
     unittest.main()

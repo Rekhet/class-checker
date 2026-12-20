@@ -919,3 +919,21 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
 .filter-summary[hidden] { display: none; }
 /* explore history: meeting times of current / upcoming sections, on their own line */
 .ex-hrow .ex-h-time { grid-column: 2 / -1; margin-top: -4px; font-size: 12px; opacity: .75; }
+
+/* toast actions are buttons, not links: big enough to hit, apart from each other */
+.toast { gap: 8px 10px; }
+.toast-act { min-height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, currentColor 45%, transparent); border-radius: 6px;
+  text-decoration: none; }
+/* while the detail drawer is open the toast sits at the top, off the drawer's buttons */
+body.detail-open .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top, 0px)); transform: translate(-50%, -20px); }
+body.detail-open .toast.show { transform: translate(-50%, 0); }
+/* header: with the scope line hidden (other tabs) the theme button keeps the right edge */
+#scopeInfo[hidden] + .theme-toggle { margin-left: auto; }
+/* phones: the remaining small controls reachable with a thumb (10-30 UX-13, retest N7) */
+@media (max-width: 760px) {
+  .tt-sheet .sheet-pen, .tt-sheet .sheet-x { min-width: 44px; min-height: 44px; }
+  .li-del, .wdel { min-width: 44px; min-height: 44px; }
+  .d-close { min-width: 44px; min-height: 44px; }
+  .tt-icon { min-width: 44px; min-height: 44px; }
+  .filter-toggle { min-height: 44px; padding: 0 8px; }
+}
