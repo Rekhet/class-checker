@@ -1746,9 +1746,10 @@ function _commitTT() {
 function addToTT(c) {
   // Sheets are per semester: a class from another semester switches to (or creates)
   // that semester's sheet instead of being mixed into this one.
+  let switched = false;
   if (!c.manual && c.year && semKey(c) !== meta.cur) {
     switchSemester(semKey(c));
-    showToast(`${semLabel(meta.cur)} 시간표로 전환해 담았습니다`);
+    switched = true;
   }
   if (meta.active < 0) addSheet();          // empty group: create "시간표 1" under the current semester
   if (timetable.some((x) => classKey(x) === classKey(c))) return;
@@ -1759,22 +1760,51 @@ function addToTT(c) {
   pushUndo();
   const sibling = c.manual ? null
     : timetable.find((x) => !x.manual && x.sbjt_cd === c.sbjt_cd && classKey(x) !== classKey(c));
+  const clashes = clashingEntries(c).filter((x) => x !== sibling);
   timetable.push(entryFrom(c));
   _commitTT();
+  const clashNote = clashes.length
+    ? ` · ⚠ 시간 겹침: ${clashes.slice(0, 2).map((x) => x.name).join(", ")}${clashes.length > 2 ? ` 외 ${clashes.length - 2}개` : ""}`
+    : "";
   if (sibling) {
-    showToast(`같은 과목(${sibling.lt_no}분반)이 이미 있습니다`, [
+    showToast(`같은 과목(${sibling.lt_no}분반)이 이미 있습니다${clashNote}`, [
       { label: `${sibling.lt_no}분반을 이걸로 바꾸기`, onClick: () => removeFromTT(sibling) },
       { label: "둘 다 두기", onClick: () => {} },
     ], { sticky: true });
     return;
   }
-  if (stackedLayout() && !c.manual)
-    showToast(`${meta.names[activeId()] || "시간표"}에 담았습니다`, { label: "시간표 보기", onClick: jumpToTimetable });
+  // the timetable is off screen on phones and on every other tab: say where it went
+  const away = currentPage() !== "timetable";
+  if (switched || clashNote || (!c.manual && (stackedLayout() || away))) {
+    const where = `${switched ? `${semLabel(meta.cur)} 시간표로 전환해 ` : ""}${meta.names[activeId()] || "시간표"}에 담았습니다`;
+    showToast(where + clashNote,
+      stackedLayout() || away ? { label: "시간표 보기", onClick: jumpToTimetable } : undefined);
+  }
 }
+// timetable entries whose timed meetings overlap c's
+function clashingEntries(c) {
+  const key = classKey(c), mine = timedMeetings(c);
+  if (!mine.length) return [];
+  return timetable.filter((x) => !x.removed && classKey(x) !== key &&
+    timedMeetings(x).some((m) => mine.some((q) => q.day === m.day && q.a < m.b && m.a < q.b)));
+}
+function currentPage() { return $(".page.active")?.dataset.page || "timetable"; }
 // narrow screens stack the timetable under the search panel (styles: max-width 1040px)
 function stackedLayout() { return window.matchMedia?.("(max-width: 1040px)").matches; }
 let _searchScrollY = null;
 function jumpToTimetable() {
+  if (currentPage() !== "timetable") {     // from 강의탐색 / 인원 추이: switch tabs first
+    const reveal = () => requestAnimationFrame(() => {
+      if (!stackedLayout()) return;
+      _searchScrollY = 0;
+      updateJumpButtons();
+      $(".panel.timetable")?.scrollIntoView({ block: "start" });
+      $("#activeName")?.focus({ preventScroll: true });
+    });
+    window.addEventListener("hashchange", reveal, { once: true });
+    location.hash = "timetable";
+    return;
+  }
   _searchScrollY = window.scrollY;
   updateJumpButtons();        // show '검색으로 돌아가기' first: scroll anchoring would push it off-screen
   $(".panel.timetable")?.scrollIntoView({ block: "start" });
@@ -2046,6 +2076,10 @@ function detailFocusables(drawer) {
 }
 async function openDetail(c) {
   if (!detailClass) {
+    // a history entry for the open drawer, so the back button closes it instead of
+    // leaving the site (a #class/... link already has its own entry)
+    if (parseHash().route !== "class" && !history.state?.cpDetail)
+      history.pushState({ cpDetail: true }, "", location.href);
     _detailReturnFocus = document.activeElement;
     // results re-render on 담기/찜, so remember the card by key, not just the node
     _detailReturnKey = _detailReturnFocus?.closest?.("[data-class-key]")?.dataset.classKey || null;
@@ -2081,6 +2115,7 @@ async function openDetail(c) {
 function closeDetail(resetHash = true) {
   if (resetHash && parseHash().route === "class")
     history.replaceState(null, "", location.pathname + location.search);
+  if (resetHash && history.state?.cpDetail && detailClass) history.back();   // drop the drawer's entry
   const wasOpen = !!detailClass;
   detailClass = null;
   $("#detailOverlay").classList.add("hidden");
@@ -2654,14 +2689,37 @@ function exportTTJson() {
   if (!timetable.length) { notify("시간표가 비어 있습니다."); return; }
   downloadJson({ version: 2, timetable: timetable.map(classRef) }, "timetable.json");
 }
+// A timetable file belongs to one semester (the one most of its classes are from):
+// import switches there, never mixes it into another semester's sheet, and asks
+// before replacing a sheet that already has classes.
 async function importTTJson(file) {
   const res = await readImportFile(file, "timetable", "시간표");
   if (!res) return;                         // lookup failed — keep current timetable
-  pushUndo();
-  timetable = res.entries;
+  const n = new Map();
+  for (const c of res.entries) if (!c.manual && c.year) n.set(semKey(c), (n.get(semKey(c)) || 0) + 1);
+  const target = [...n].sort((a, b) => b[1] - a[1])[0]?.[0] || meta.cur;
+  const entries = res.entries.filter((c) => c.manual || !c.year || semKey(c) === target);
+  const otherTerm = res.entries.length - entries.length;
+  if (target !== meta.cur) switchSemester(target);
+  let mode = meta.active < 0 ? "new" : "replace";
+  if (meta.active >= 0 && timetable.length) {
+    mode = await askChoice(`${semLabel(target)} 강좌 ${entries.length}개를 가져옵니다. 지금 '${meta.names[activeId()]}'에 강좌가 있습니다.`,
+      [["new", "새 시간표로"], ["replace", "이 시간표 교체"], [null, "취소"]]);
+    if (!mode) return;
+  }
+  if (mode === "new") {
+    const before = meta.ids.length;
+    addSheet();
+    if (meta.ids.length === before) return;   // sheet limit reached (already notified)
+  } else pushUndo();
+  timetable = entries;
   _commitTT();
+  const notes = [];
+  if (otherTerm) notes.push(`다른 학기 강좌 ${otherTerm}개는 가져오지 않았습니다.`);
   if (res.dropped.length)
-    notify(`현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개:\n${res.dropped.map(dropLabel).join(", ")}`);
+    notes.push(`현재 강의 목록에 없어 제외된 강좌 ${res.dropped.length}개:\n${res.dropped.map(dropLabel).join(", ")}`);
+  if (notes.length) notify(notes.join("\n"));
+  else showToast(`${semLabel(target)} '${meta.names[activeId()]}'에 ${entries.length}개 강좌를 가져왔습니다`);
 }
 function exportWishlist() {
   if (!wishlist.length) { notify("찜한 강좌가 없습니다."); return; }
@@ -4515,6 +4573,13 @@ function renderWatchList() {
 let _toastTimer = 0;
 // in-page replacements for alert() / confirm(): no modal browser dialogs
 function notify(text) { showToast(text); }
+// in-page choice among labelled values: [[value, label], ...] -> Promise<value>
+function askChoice(text, choices) {
+  return new Promise((resolve) => {
+    showToast(text, choices.map(([value, label]) => ({ label, onClick: () => resolve(value) })),
+      { sticky: true });
+  });
+}
 function askConfirm(text, okLabel = "확인") {
   return new Promise((resolve) => {
     showToast(text, [{ label: okLabel, onClick: () => resolve(true) },
@@ -4976,6 +5041,10 @@ function setupNav() {
   }
   document.fonts?.ready.then(_revealActiveTab);
   window.addEventListener("hashchange", route);
+  // back from an open detail drawer (its pushState entry) closes the drawer
+  window.addEventListener("popstate", () => {
+    if (detailClass && !history.state?.cpDetail) closeDetail(false);
+  });
   route();
 }
 

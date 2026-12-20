@@ -1,0 +1,115 @@
+"""Fixes from the 2026-12-20 usability retest (docs/plans/2026-12-20-web-ux-retest-fixes.md
+in the scraper repo)."""
+from __future__ import annotations
+
+import json
+import unittest
+
+from _harness import WebTestCase, search_in_term
+
+SPRING = ("2027", "U000200001U000300001")
+WINTER = ("2026", "U000200002U000300002")
+FALL = ("2026", "U000200002U000300001")
+PHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+
+
+def _manual(name, code, start, end):
+    return {"manual": True, "term": "MANUAL", "year": "", "name": name, "sbjt_cd": code,
+            "lt_no": "1", "credits": 1,
+            "slots": [{"day_index": 0, "start_time": start, "end_time": end}]}
+
+
+class ImportKeepsSemestersApartTests(WebTestCase):
+    """N1: a timetable file from another semester is never mixed into this one."""
+
+    def _spring_file(self, page) -> str:
+        search_in_term(page, *SPRING, "F37.202")
+        page.locator("#results > li .radd").first.click()
+        page.wait_for_function("() => timetable.length === 1")
+        return page.evaluate("() => JSON.stringify({ version: 2, timetable: timetable.map(classRef) })")
+
+    def _winter_sheet_with_one_class(self, page) -> None:
+        page.evaluate("(k) => switchSemester(k)", "|".join(WINTER))
+        search_in_term(page, *WINTER, "")
+        page.locator("#results > li .radd").first.click()
+        page.wait_for_function("(k) => meta.cur === k && timetable.length === 1", arg="|".join(WINTER))
+
+    def _import(self, page, text: str) -> None:
+        page.set_input_files("#ttImportFile", files=[{
+            "name": "timetable.json", "mimeType": "application/json", "buffer": text.encode()}])
+
+    def test_import_switches_to_the_file_semester_and_asks_before_replacing(self) -> None:
+        def steps(page):
+            text = self._spring_file(page)
+            self._winter_sheet_with_one_class(page)
+            winter_before = page.evaluate("() => JSON.stringify(timetable.map(classRef))")
+            self._import(page, text)
+            page.wait_for_selector("#toast.show .toast-act >> text=새 시간표로")
+            self.assertEqual(page.evaluate("() => meta.cur"), "|".join(SPRING))
+            page.click("#toast .toast-act >> text=새 시간표로")
+            page.wait_for_function("(k) => meta.ids.filter((id) => meta.sems[id] === k).length === 2",
+                                   arg="|".join(SPRING))
+            self.assertEqual(page.evaluate("() => timetable.length"), 1)
+            self.assertEqual(page.evaluate("() => timetable.every((c) => semKey(c) === meta.cur)"), True)
+            # the winter sheet is untouched
+            page.evaluate("(k) => switchSemester(k)", "|".join(WINTER))
+            self.assertEqual(page.evaluate("() => JSON.stringify(timetable.map(classRef))"), winter_before)
+        self._run(steps, goto=self.base)
+
+    def test_import_into_a_semester_without_sheets_creates_one(self) -> None:
+        def steps(page):
+            text = self._spring_file(page)
+            page.evaluate("(k) => switchSemester(k)", "|".join(WINTER))
+            page.evaluate("() => _removeSheets(new Set(meta.ids.filter((id) => meta.sems[id] === '%s')))"
+                          % "|".join(SPRING))
+            self._import(page, text)
+            page.wait_for_function("(k) => meta.cur === k && timetable.length === 1", arg="|".join(SPRING))
+        self._run(steps, goto=self.base)
+
+
+class AddToastTests(WebTestCase):
+    def test_clash_is_named_in_the_add_toast(self) -> None:
+        def steps(page):
+            page.wait_for_function("() => typeof addToTT === 'function' && meta.cur")
+            page.evaluate("(c) => addToTT(c)", _manual("수업가", "M-A", "09:00", "10:30"))
+            page.evaluate("(c) => addToTT(c)", _manual("수업나", "M-B", "10:00", "11:00"))
+            page.wait_for_selector("#toast.show")
+            self.assertIn("시간 겹침: 수업가", page.text_content("#toast"))
+        self._run(steps, goto=self.base)
+
+    def test_timetable_link_switches_tabs_from_explore(self) -> None:
+        for ctx in ({}, PHONE):
+            with self.subTest(phone=bool(ctx)):
+                def steps(page):
+                    page.wait_for_function("() => typeof switchSemester === 'function' && meta.cur")
+                    page.evaluate("(k) => switchSemester(k)", "|".join(SPRING))
+                    page.evaluate("() => { location.hash = 'code/F37.202'; }")
+                    page.wait_for_selector(".ex-hist .ex-add")
+                    page.locator(".ex-hist .ex-add").first.click()
+                    page.wait_for_selector("#toast.show .toast-act >> text=시간표 보기")
+                    page.click("#toast .toast-act >> text=시간표 보기")
+                    page.wait_for_function("() => currentPage() === 'timetable' && location.hash === '#timetable'")
+                self._run(steps, goto=self.base, **ctx)
+
+
+class BackClosesDetailTests(WebTestCase):
+    def test_back_button_closes_the_drawer_and_stays_on_the_site(self) -> None:
+        for ctx in ({}, PHONE):
+            with self.subTest(phone=bool(ctx)):
+                def steps(page):
+                    search_in_term(page, *FALL, "F37.202")
+                    page.locator("#results > li").first.click()
+                    page.wait_for_selector("#detailDrawer:not(.hidden) #detailTitle")
+                    page.go_back()
+                    page.wait_for_function("() => document.querySelector('#detailDrawer').classList.contains('hidden')")
+                    self.assertIn("/index.html", page.url)
+                    # closing with the X leaves no extra entry to step through
+                    page.locator("#results > li").first.click()
+                    page.wait_for_selector("#detailDrawer:not(.hidden) .d-close")
+                    page.click("#detailDrawer .d-close")
+                    page.wait_for_function("() => !history.state?.cpDetail")
+                self._run(steps, goto=self.base, **ctx)
+
+
+if __name__ == "__main__":
+    unittest.main()
