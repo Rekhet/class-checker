@@ -911,3 +911,11 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
   .trend-side .trend-feed-list li { grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: "name at" "when when" "seat num"; }
 }
+
+/* collapsed advanced filters: what they still narrow the search by */
+.filter-summary { display: block; width: 100%; margin: 8px 0 0; padding: 6px 10px; text-align: left;
+  font: inherit; font-size: 12.5px; color: var(--cp-accent); background: transparent;
+  border: 1px solid var(--cp-line); border-radius: 6px; cursor: pointer; }
+.filter-summary[hidden] { display: none; }
+/* explore history: meeting times of current / upcoming sections, on their own line */
+.ex-hrow .ex-h-time { grid-column: 2 / -1; margin-top: -4px; font-size: 12px; opacity: .75; }

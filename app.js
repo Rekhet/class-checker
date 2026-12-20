@@ -722,9 +722,21 @@ function nameScore(name, q) {
   if (subseqMatch(n, q)) return 1;                        // loose full-name subsequence
   return 0;
 }
+// "326.513 001", "326.513-001", "326.513(001)" -> { code, lt }; anything else -> null
+const _codeSectionCache = new Map();
+function codeSection(q) {
+  if (!_codeSectionCache.has(q)) {
+    const m = /^\s*([a-z0-9]+\.[a-z0-9]+)\s*[-(\s]\s*(\d{1,3})\s*\)?\s*$/i.exec(q || "");
+    _codeSectionCache.set(q, m ? { code: m[1].toLowerCase(), lt: m[2].padStart(3, "0") } : null);
+  }
+  return _codeSectionCache.get(q);
+}
 function matchRow(c, f) {
   const has = (hay, needle) => (hay || "").toLowerCase().includes(needle.toLowerCase());
-  if (f.name && nameScore(c.name, f.name) === 0 && !has(c.professor, f.name)
+  const cs = f.name ? codeSection(f.name) : null;
+  if (cs) {
+    if ((c.sbjt_cd || "").toLowerCase() !== cs.code || c.lt_no !== cs.lt) return false;
+  } else if (f.name && nameScore(c.name, f.name) === 0 && !has(c.professor, f.name)
       && !has(c.sbjt_cd, f.name)) return false;
   if (f.department && !has(c.department, f.department)) return false;
   if (f.grades?.length && !f.grades.includes(gradeBucket(c.grade))) return false;
@@ -800,9 +812,10 @@ async function _searchRows(f) {
   }
   if (f.name) {   // rank by name relevance so a shorthand surfaces the best match first
     const score = new Map(rows.map((c) => [c, nameScore(c.name, f.name)]));
+    // same relevance: one subject's sections stay together, in section order
     rows.sort((a, b) => score.get(b) - score.get(a)
-      || _collate(a.professor || "", b.professor || "")
       || _collate(a.name || "", b.name || "")
+      || _collate(a.sbjt_cd || "", b.sbjt_cd || "")
       || _collate(a.lt_no || "", b.lt_no || ""));
   } else {
     rows.sort((a, b) => _collate(a.name || "", b.name || "")
@@ -1010,6 +1023,10 @@ function buildFilters() {
 
   form.append(el("p", { id: "filterPending", className: "scope-note", role: "status" }));
   form.append(el("button", { type: "submit", className: "primary" }, "검색 Search"));
+  // collapsed advanced filters still say what they narrow the search by (below the
+  // submit button, so appearing on blur never moves the button under the pointer)
+  form.append(el("button", { type: "button", id: "filterSummary", className: "filter-summary",
+    hidden: true, onclick: () => setAdvancedOpen(true) }));
 }
 // multi-select chip row: click toggles .on; currentFilters reads the selected set
 function fillChips(containerId, tokens, labelOf = (t) => t) {
@@ -1030,7 +1047,36 @@ function fillChips(containerId, tokens, labelOf = (t) => t) {
 // value so the max-height transition runs; once open, the clamp is dropped
 // (.open -> max-height:none) so the content can reflow (e.g. chips wrapping).
 // conditions edited since the last search: the results still show the old scope
+// the advanced conditions currently set, as short labels (시간 배정만 has its own toggle)
+function filterSummaryParts() {
+  const f = $("#searchForm"); if (!f) return [];
+  const parts = [];
+  const val = (n) => (f.elements[n]?.value || "").trim();
+  const opt = (id) => { const s = $("#" + id); return s && s.value !== "" ? (s.selectedOptions?.[0]?.textContent || s.value).trim() : ""; };
+  if (val("department")) parts.push(val("department"));
+  for (const id of ["levelChips", "typeChips", "gradeChips", "gradingChips"])
+    parts.push(...[...$$(`#${id} .chip-tog.on`)].map((c) => c.textContent.trim()));
+  if (opt("day")) parts.push(`${opt("day")}요일`.replace("요일요일", "요일"));
+  if (opt("period")) parts.push(opt("period"));
+  if (opt("credits")) parts.push(opt("credits"));
+  if (val("roomFilter")) parts.push(`강의실 ${val("roomFilter")}`);
+  for (const id of ["emptyOnly", "englishOnly", "switchableOnly", "seatsOnly", "cancelOnly"]) {
+    const box = $("#" + id);
+    if (box?.checked) parts.push(box.closest("label").textContent.trim().replace(/만$/, ""));
+  }
+  return parts;
+}
+function updateFilterSummary() {
+  const btn = $("#filterSummary"); if (!btn) return;
+  const open = $("#advFilters")?.classList.contains("open");
+  const parts = open ? [] : filterSummaryParts();
+  btn.hidden = !parts.length;
+  btn.textContent = parts.length
+    ? `상세 조건 ${parts.length}개: ${parts.slice(0, 5).join(" · ")}${parts.length > 5 ? ` 외 ${parts.length - 5}개` : ""}`
+    : "";
+}
 function updateFilterPending() {
+  updateFilterSummary();
   const dirty = !!lastFilters && JSON.stringify(currentFilters()) !== JSON.stringify(lastFilters);
   if ($("#filterPending")) $("#filterPending").textContent = dirty
     ? "바꾼 조건은 아직 적용되지 않았습니다. 검색을 눌러 반영하세요." : "";
@@ -1058,6 +1104,7 @@ function setAdvancedOpen(open) {
     adv.classList.remove("open");
     adv.style.maxHeight = "0px";
   }
+  updateFilterSummary();
 }
 
 // ---------- init ----------
@@ -1387,12 +1434,16 @@ let lastResults = [];
 function termStatus(c) {
   return (_dataIndex?.terms || []).find((t) => t.year === c.year && t.term === c.term)?.status || "";
 }
+// an upcoming term before registration: every count is a meaningless 0
+function precount(c) {
+  return termStatus(c) === "upcoming"
+    && ![c.applied, c.cart, c.enrolled].some((v) => v != null && Number(v) > 0);
+}
 function seatSummary(c) {
   if (c.quota == null) return "";
   const split = c.quota_returning != null
     ? ` (재학생 ${c.quota_returning}·신입생 ${c.quota - c.quota_returning})` : "";
-  const counted = [c.applied, c.cart, c.enrolled].some((v) => v != null && Number(v) > 0);
-  if (termStatus(c) === "upcoming" && !counted) return `정원 ${c.quota}${split}`;
+  if (precount(c)) return `정원 ${c.quota}${split}`;
   let out = `${c.applied != null ? `신청 ${c.applied} / ` : ""}정원 ${c.quota}${split}`;
   if (c.cart != null) {
     out += ` · 장바구니 ${c.cart}`;
@@ -2255,8 +2306,10 @@ function renderDetail() {
     seats.push(["재학생정원", c.quota_returning]);
     if (c.quota != null) seats.push(["신입생정원", c.quota - c.quota_returning]);
   }
-  if (c.applied != null) seats.push(["신청", c.applied]);
-  if (c.enrolled != null) seats.push(["수강", c.enrolled]);
+  if (!precount(c)) {
+    if (c.applied != null) seats.push(["신청", c.applied]);
+    if (c.enrolled != null) seats.push(["수강", c.enrolled]);
+  }
   body.append(el("div", { className: "d-section" }, "정원"));
   const seatRows = el("div", { className: "d-rows" });
   (seats.length ? seats : [["정원", "-"]]).forEach(([k, v]) =>
@@ -5398,6 +5451,7 @@ function renderCodeDetail(sbjt_cd) {
       el("span", { className: "ex-h-dept" }, _EX.depts[o[3]] || "정보 없음"),
       el("span", { className: "ex-h-sec" }, o[5] || "-"),
       el("span", { className: "ex-h-cr" }, (o[4] || 0) + "학점"));
+    row.dataset.term = `${y}|${t}`; row.dataset.lt = o[5] || "";
     // the row opens that section's detail (it has 담기); links inside keep their own target
     row.addEventListener("click", (e) => { if (!e.target.closest("a, button")) openDetail(ref); });
     activatable(row, `${exSemLabel(o[0])} ${o[5] || ""}분반 상세 보기`);
@@ -5415,6 +5469,24 @@ function renderCodeDetail(sbjt_cd) {
 
   box.replaceChildren(header, rename, links, table);
   window.scrollTo(0, 0);
+  _fillExploreTimes(table, sbjt_cd);
+}
+// current / upcoming terms: each section row also shows its meeting times (the
+// explore index has none; the term's class file does)
+async function _fillExploreTimes(table, sbjt_cd) {
+  const open = new Set((_dataIndex?.terms || [])
+    .filter((t) => t.status === "current" || t.status === "upcoming").map((t) => `${t.year}|${t.term}`));
+  for (const row of table.querySelectorAll(".ex-hrow[data-term]")) {
+    const key = row.dataset.term;
+    if (!open.has(key)) continue;
+    const [y, t] = key.split("|");
+    let rows;
+    try { rows = await termRows(y, t); } catch { return; }
+    if (!table.isConnected) return;
+    const c = rows.find((x) => x.sbjt_cd === sbjt_cd && x.lt_no === row.dataset.lt);
+    if (!c) continue;
+    row.append(el("span", { className: "ex-h-time" }, slotSummary(c.slots).join(" · ") || "시간미정"));
+  }
 }
 
 function renderProfDetail(profIdStr) {

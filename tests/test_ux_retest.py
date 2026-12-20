@@ -111,5 +111,59 @@ class BackClosesDetailTests(WebTestCase):
                 self._run(steps, goto=self.base, **ctx)
 
 
+class SearchDisplayTests(WebTestCase):
+    def test_sections_of_one_subject_come_in_number_order(self) -> None:
+        def steps(page):
+            search_in_term(page, *SPRING, "컴퓨터의 개념")
+            secs = page.eval_on_selector_all(
+                "#results > li", "ns => ns.map(n => n.dataset.classKey.split('|').pop())")
+            self.assertGreater(len(secs), 5)
+            self.assertEqual(secs, sorted(secs))
+        self._run(steps, goto=self.base)
+
+    def test_code_with_a_section_finds_that_section(self) -> None:
+        def steps(page):
+            for q in ("F37.202 003", "f37.202-3", "F37.202(003)"):
+                names = search_in_term(page, *FALL, q)
+                self.assertEqual(len(names), 1, q)
+                key = page.get_attribute("#results > li", "data-class-key")
+                self.assertTrue(key.endswith("003"), key)
+        self._run(steps, goto=self.base)
+
+    def test_upcoming_term_detail_hides_zero_counts(self) -> None:
+        def steps(page):
+            search_in_term(page, *SPRING, "F37.202")
+            page.locator("#results > li").first.click()
+            page.wait_for_selector("#detailDrawer:not(.hidden) .d-rows")
+            rows = page.eval_on_selector_all("#detailDrawer .d-row span:first-child", "ns => ns.map(n => n.textContent)")
+            self.assertIn("정원", rows)
+            self.assertNotIn("신청", rows)
+            self.assertNotIn("수강", rows)
+        self._run(steps, goto=self.base)
+
+    def test_collapsed_filters_show_a_summary(self) -> None:
+        def steps(page):
+            search_in_term(page, *FALL, "", checkbox=("#seatsOnly", True))
+            self.assertTrue(page.is_hidden("#filterSummary"))       # open: no summary
+            page.click("#filterToggle")
+            page.wait_for_selector("#filterSummary:not([hidden])")
+            self.assertIn("여석 있음", page.text_content("#filterSummary"))
+            page.click("#filterSummary")
+            page.wait_for_function("() => document.querySelector('#advFilters').classList.contains('open')")
+        self._run(steps, goto=self.base)
+
+    def test_current_and_upcoming_history_rows_show_times(self) -> None:
+        def steps(page):
+            page.goto(self.base_url + "/index.html#code/F37.202", wait_until="domcontentloaded")
+            page.wait_for_selector(".ex-hist .ex-h-time")
+            terms = page.eval_on_selector_all(".ex-hist .ex-hrow:has(.ex-h-time)",
+                                              "ns => [...new Set(ns.map(n => n.dataset.term))]")
+            self.assertTrue(set(terms) <= {"|".join(SPRING), "|".join(WINTER)}, terms)
+            self.assertIn("|".join(SPRING), terms)
+            # past terms stay as they were
+            self.assertEqual(page.locator(".ex-hist .ex-hrow[data-term='%s'] .ex-h-time" % "|".join(FALL)).count(), 0)
+        self._run(steps)
+
+
 if __name__ == "__main__":
     unittest.main()
