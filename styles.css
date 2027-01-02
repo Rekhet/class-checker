@@ -175,7 +175,7 @@ button.ghost:hover { background: var(--cp-soft); filter: none; }
 button:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ===== search rail ===== */
-.panel.search { flex: 0 0 clamp(412px, 34vw, 500px); }
+.panel.search { flex: 0 0 clamp(468px, 39vw, 560px); }
 #searchForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px;
   padding: 12px var(--inset) 4px; }
 #searchForm > * { grid-column: 1 / -1; }
@@ -200,9 +200,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 #searchForm #name { height: 42px; padding: 0 13px; font-size: 14px; background: var(--cp-panel); }
 #searchForm :is(input[type=text], select, .time-filter-btn):focus-visible {
   border-color: var(--cp-accent); outline: 3px solid var(--cp-tint); }
-.quick-checks, .adv-checks { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 6px; }
-.quick-checks label, .adv-checks label, .ov-toggle {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
+.quick-checks { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; }
+.quick-checks label, .ov-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px;
   font-size: 12.5px; color: var(--cp-chipInk); white-space: nowrap; cursor: pointer;
 }
 .tt-cols input[type=checkbox] {
@@ -245,7 +245,6 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .chip-tog.on { background: var(--cp-tint); color: var(--cp-accent); border-color: currentColor; font-weight: 600; }
 #typeChips { display: grid; grid-template-columns: repeat(4, 1fr); }
 #typeChips .chip-tog { padding: 0 3px; }
-.adv-checks { margin-top: 4px; gap: 0 12px; }
 #searchForm #filterPending { margin: 4px 0 0; color: var(--cp-accent); font-size: 12px; }
 
 /* Result tabs, actions and publication status */
@@ -263,11 +262,6 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .result-meta-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
   gap: 4px 8px; margin: 10px var(--inset); font-size: 12px; color: var(--cp-muted); }
 #resultCount { font-variant-numeric: tabular-nums; }
-.seat-note { margin-left: auto; }
-.seat-note[open] { flex-basis: 100%; }
-.seat-note summary { cursor: pointer; }
-.seat-note p { margin: 6px 0 0; }
-#resultsPane:not(:has(.rseats)) .seat-note { display: none; }
 #termState { margin: -2px var(--inset) 6px; font-size: 12px; color: var(--cp-muted); }
 .results { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
 .rcard { display: flex; align-items: flex-start; gap: 10px; padding: 14px var(--inset);
@@ -624,7 +618,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .topbar .acct-box { flex-wrap: wrap; margin-left: auto; }
   .theme-toggle, .tt-sheet button, .tt-sheet.add, .sheet-mini, .tt-head-right button,
   .li-del, .wdel, .d-close, .search .rwish, .search .radd { min-width: 44px; min-height: 44px; }
-  .quick-checks label, .adv-checks label, .filter-toggle, .ov-toggle { min-height: 40px; }
+  .quick-checks label, .filter-toggle, .ov-toggle { min-height: 40px; }
   .timetable .ghost, .tt-ics input[type=date], .manual-form input, .manual-form select,
   #searchForm input[type=text], .adv-grid select, .time-filter-btn, .time-filter-clear { min-height: 42px; }
   .chip-tog { line-height: 36px; }

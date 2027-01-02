@@ -1358,13 +1358,19 @@ function buildFilters() {
   }));
 
   // always-visible quick filter toggles (visible even when advanced filters are collapsed)
-  const timed = el("input", { type: "checkbox", id: "timedOnly" });   // only classes with a scheduled time
-  const empty = el("input", { type: "checkbox", id: "emptyOnly" });   // only classes that fit the free slots
-  const seat = el("input", { type: "checkbox", id: "seatsOnly" });    // only 여석(정원−신청) 있음
+  const timed = el("input", { type: "checkbox", id: "timedOnly" });     // only classes with a scheduled time
+  const empty = el("input", { type: "checkbox", id: "emptyOnly" });     // only classes that fit the free slots
+  const seat = el("input", { type: "checkbox", id: "seatsOnly" });      // only 여석(정원−신청) 있음
+  const eng = el("input", { type: "checkbox", id: "englishOnly" });     // only 영어강의
+  const sw = el("input", { type: "checkbox", id: "switchableOnly" });   // only 평가방식 전환가능
+  const cancel = el("input", { type: "checkbox", id: "cancelOnly" });   // only 취소여석 배지
   form.append(el("div", { className: "quick-checks" },
     el("label", {}, timed, " 시간 확정"),
     el("label", {}, empty, " 빈 시간만"),
-    el("label", {}, seat, " 여석 있음")));
+    el("label", {}, seat, " 여석 있음"),
+    el("label", {}, eng, " 영어강의만"),
+    el("label", {}, sw, " 평가방식 전환 가능"),
+    el("label", {}, cancel, " 취소여석만")));
 
   // advanced filters, smoothly expanded/collapsed by #filterToggle
   const adv = el("div", { className: "adv", id: "advFilters", inert: true });
@@ -1403,13 +1409,6 @@ function buildFilters() {
       el("div", { className: "chips", id, role: "group", "aria-label": label })));
   }
 
-  const eng = el("input", { type: "checkbox", id: "englishOnly" });   // only 영어강의
-  const sw = el("input", { type: "checkbox", id: "switchableOnly" }); // only 평가방식 전환가능
-  const cancel = el("input", { type: "checkbox", id: "cancelOnly" }); // only 취소여석 배지
-  adv.append(el("div", { className: "adv-checks" },
-    el("label", {}, eng, " 영어강의만"),
-    el("label", {}, sw, " 평가방식 전환 가능"),
-    el("label", {}, cancel, " 취소여석만")));
   form.append(adv);
 
   form.append(el("p", { id: "filterPending", className: "scope-note", role: "status" }));
@@ -1454,10 +1453,6 @@ function filterSummaryParts() {
     parts.push(...[...$$(`#${id} .chip-tog.on`)].map((c) => c.textContent.trim()));
   if (opt("credits")) parts.push(opt("credits"));
   if (val("roomFilter")) parts.push(`강의실 ${val("roomFilter")}`);
-  for (const id of ["englishOnly", "switchableOnly", "cancelOnly"]) {
-    const box = $("#" + id);
-    if (box?.checked) parts.push(box.closest("label").textContent.trim().replace(/만$/, ""));
-  }
   return parts;
 }
 function updateFilterSummary() {
@@ -5584,7 +5579,7 @@ const SHARE_CHIPS = [["classifications", "c", "typeChips"], ["levels", "lv", "le
   ["grades", "g", "gradeChips"], ["gradings", "gd", "gradingChips"], ["days", "day", "dayChips"]];
 const SHARE_FLAGS = [["englishOnly", "en"], ["switchableOnly", "sw"], ["emptyOnly", "fit"],
   ["timedOnly", "tm"], ["seatsOnly", "seat"], ["cancelOnly", "cv"]];
-const ADV_FLAG_KEYS = new Set(["englishOnly", "switchableOnly", "cancelOnly"]);
+const ADV_FLAG_KEYS = new Set();
 const shareUrl = (hash) => location.origin + location.pathname + location.search + hash;
 const classHash = (year, term, key) =>
   `#class/${encodeURIComponent(`${year}|${term}`)}/${encodeURIComponent(key)}`;

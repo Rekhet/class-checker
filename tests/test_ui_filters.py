@@ -18,11 +18,12 @@ class UIFiltersRedesignTests(WebTestCase):
             self.assertEqual(page.locator("#ttSheets .sem-toggle").count(), 0)
             # Sheet tabs live inside the right timetable panel, not above .tt-cols
             self.assertEqual(page.locator(".panel.timetable > #ttSheets").count(), 1)
-            # 3 quick toggles stay visible even when #advFilters is collapsed
+            # All 6 quick toggles stay visible even when #advFilters is collapsed, and .seat-note is removed
             self.assertFalse(page.evaluate("() => document.querySelector('#advFilters').classList.contains('open')"))
-            for sel in ("#timedOnly", "#emptyOnly", "#seatsOnly"):
+            for sel in ("#timedOnly", "#emptyOnly", "#seatsOnly", "#englishOnly", "#switchableOnly", "#cancelOnly"):
                 self.assertTrue(page.locator(sel).is_visible(), f"{sel} should be visible when collapsed")
             self.assertEqual(page.locator("#timedQuick").count(), 0)
+            self.assertEqual(page.locator(".seat-note").count(), 0)
             # Switching to another tab hides topbarMeta; clicking 시간표 returns cleanly without #timetable and scrolls to top
             page.evaluate("() => { location.hash = 'explore'; }")
             page.wait_for_function("() => document.querySelector('#topbarMeta').hidden === true")
