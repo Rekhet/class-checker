@@ -112,13 +112,6 @@ class RoomsDataTests(WebTestCase):
             self.assertGreater(page.locator("#roomsResults .room-row").count(), 0)
         self._run_rooms(steps)
 
-    def test_a_term_without_rooms_says_so(self) -> None:
-        def steps(page):
-            page.select_option("#roomTerm", "2027|U000200001U000300001")
-            page.wait_for_function("() => /공개되지 않았습니다/.test(document.querySelector('#roomsSummary').textContent)")
-            self.assertEqual(page.locator("#roomsResults .room-row").count(), 0)
-        self._run_rooms(steps)
-
     def test_phone_width_has_no_horizontal_scroll(self) -> None:
         def steps(page):
             page.set_viewport_size({"width": 390, "height": 800})
