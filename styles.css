@@ -387,7 +387,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: color-mix(in srgb, var(--course) 18%, var(--cp-paper));
   color: var(--cp-ink);
 }
-.ttx-block:hover { filter: none; box-shadow: inset 0 0 0 1px var(--course); }
+.ttx-block:not(.preview):hover,
+.ttx-block:not(.preview).is-hover {
+  filter: none;
+  background: color-mix(in srgb, var(--course) 28%, var(--cp-paper));
+  box-shadow: inset 0 0 0 1.5px var(--course);
+}
 .ttx-block .b-name { font-size: 13px; font-weight: 700; line-height: 1.25; color: inherit;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
   overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
@@ -955,7 +960,12 @@ body.detail-open .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 :focus-visible { outline: 2px solid var(--cp-focus); outline-offset: 2px; }
 .rcard:focus-visible, .nav-link:focus-visible,
 .sheet-tabs :focus-visible, .tg-grid :focus-visible { outline-offset: -2px; }
-.ttx-block:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--cp-paper), 0 0 0 4px var(--cp-focus); }
+.ttx-block:focus-visible,
+.ttx-block.is-focus {
+  outline: none;
+  background: color-mix(in srgb, var(--course) 28%, var(--cp-paper));
+  box-shadow: 0 0 0 2px var(--cp-paper), 0 0 0 4px var(--cp-focus);
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
 }

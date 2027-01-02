@@ -2867,6 +2867,7 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
     if (conflicts) for (const m of packed) if (m.lanes > 1) conflictKeys.add(classKey(m.c));
   }
   const hourCount = (endMin - startMin) / 60;
+  const blocksByKey = new Map();
   for (let d = 0; d < dayN; d++) {
     const col = el("div", { className: "ttx-col" });
     col.style.height = H + "px";
@@ -2881,7 +2882,7 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
       col.append(half);
     }
     for (const m of packedByDay[d]) {
-      const c = m.c, conflict = conflictKeys.has(classKey(c));
+      const c = m.c, ck = classKey(c), conflict = conflictKeys.has(ck);
       const h = Math.max(20, (m.b - m.a) / 60 * HOUR_PX - 2);
       const b = el("div", {
         className: "ttx-block" + (conflict ? " conflict" : "")
@@ -2893,7 +2894,10 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
       });
       const ci = colorIndexFor(c);
       b.dataset.courseIndex = String(ci);
+      b.dataset.courseKey = ck;
       b.style.setProperty("--course", PALETTE[ci]);
+      if (!blocksByKey.has(ck)) blocksByKey.set(ck, []);
+      blocksByKey.get(ck).push(b);
       b.style.top = (y(m.a) + 1) + "px";
       b.style.height = h + "px";
       // phones: side-by-side lanes would be ~26px wide; stack full width instead
@@ -2919,6 +2923,38 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
     if (column) column(d, col, y);
     ttx.append(col);
   }
+  // Sync hover and focus highlights across every time-slot block of the same course.
+  let hoveredKey = null, focusedKey = null;
+  const setKeyClass = (key, cls, on) => {
+    if (!key) return;
+    for (const n of blocksByKey.get(key) || []) n.classList.toggle(cls, on);
+  };
+  const blockOf = (target) => target?.closest?.(".ttx-block:not(.preview)");
+  ttx.addEventListener("pointerover", (e) => {
+    const k = blockOf(e.target)?.dataset.courseKey || null;
+    if (k === hoveredKey) return;
+    setKeyClass(hoveredKey, "is-hover", false);
+    hoveredKey = k;
+    setKeyClass(hoveredKey, "is-hover", true);
+  });
+  ttx.addEventListener("pointerleave", () => {
+    setKeyClass(hoveredKey, "is-hover", false);
+    hoveredKey = null;
+  });
+  ttx.addEventListener("focusin", (e) => {
+    const k = blockOf(e.target)?.dataset.courseKey || null;
+    if (k === focusedKey) return;
+    setKeyClass(focusedKey, "is-focus", false);
+    focusedKey = k;
+    setKeyClass(focusedKey, "is-focus", true);
+  });
+  ttx.addEventListener("focusout", (e) => {
+    const nextK = blockOf(e.relatedTarget)?.dataset.courseKey || null;
+    if (nextK === focusedKey) return;
+    setKeyClass(focusedKey, "is-focus", false);
+    focusedKey = nextK;
+    setKeyClass(focusedKey, "is-focus", true);
+  });
   return { head, ttx };
 }
 

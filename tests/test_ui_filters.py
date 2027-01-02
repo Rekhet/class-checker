@@ -259,6 +259,30 @@ class UIFiltersRedesignTests(WebTestCase):
                 "hstFoldExcludesIntroEng": True,
             })
 
+            # Multi-slot course block highlight: hovering or focusing one slot highlights ALL slots of the same course
+            page.evaluate("""() => {
+              addToTT({
+                year: '2027', term: 'U000200001U000300001', sbjt_cd: 'MULTI.101', lt_no: '001',
+                name: '분할강의 테스트', professor: '홍길동', credits: 3,
+                slots: [
+                  { day_index: 0, start_time: '10:00', end_time: '11:15' },
+                  { day_index: 2, start_time: '10:00', end_time: '11:15' },
+                  { day_index: 4, start_time: '10:00', end_time: '11:15' },
+                ],
+              });
+              flushUI();
+            }""")
+            blocks = page.locator("#ttGrid .ttx-block[data-course-key*='MULTI.101']")
+            self.assertEqual(blocks.count(), 3)
+            blocks.nth(0).hover()
+            self.assertEqual(page.locator("#ttGrid .ttx-block.is-hover").count(), 3)
+            page.mouse.move(1, 1)
+            self.assertEqual(page.locator("#ttGrid .ttx-block.is-hover").count(), 0)
+            blocks.nth(1).focus()
+            self.assertEqual(page.locator("#ttGrid .ttx-block.is-focus").count(), 3)
+            blocks.nth(1).evaluate("el => el.blur()")
+            self.assertEqual(page.locator("#ttGrid .ttx-block.is-focus").count(), 0)
+
         self._run(steps, goto=self.base)
 
 
