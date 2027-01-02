@@ -46,7 +46,12 @@ window.MAX_SHEETS = 1000;
 //   window.SYLLABUS_PROXY = "https://syllabus-proxy.example.workers.dev";
 // It backs the drawer's 원본 link (the course page on the sugang site). Empty =
 // that row is hidden; the 국문/영문 file links do not depend on it.
-window.SYLLABUS_PROXY = "";
+// On local preview ports (8055/8011), point to the local syllabus-proxy relay.
+window.SYLLABUS_PROXY =
+  (location.hostname === "127.0.0.1" || location.hostname === "localhost") &&
+  (location.port === "8055" || location.port === "8011")
+    ? "http://127.0.0.1:8787"
+    : "";
 
 // Optional Google login + Supabase RLS sync (Path A: zero Edge Functions).
 // Keep enabled:false until the RLS migration is applied and Google OAuth is
