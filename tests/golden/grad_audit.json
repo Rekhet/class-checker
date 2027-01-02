@@ -6243,6 +6243,41 @@
   },
   "track": "single"
  },
+ "hst.json": {
+  "empty": {
+   "figures": [
+    "0 / 39학점",
+    "0 / 3과목",
+    "0 / 21학점"
+   ],
+   "ok": false
+  },
+  "full": {
+   "figures": [
+    "0 / 39학점",
+    "0 / 3과목",
+    "0 / 21학점"
+   ],
+   "ok": false
+  },
+  "graduate": {
+   "figures": [
+    "0 / 39학점",
+    "0 / 3과목",
+    "0 / 21학점"
+   ],
+   "ok": false
+  },
+  "major": {
+   "figures": [
+    "0 / 39학점",
+    "0 / 3과목",
+    "0 / 21학점"
+   ],
+   "ok": false
+  },
+  "track": "double"
+ },
  "humandata.json": {
   "empty": {
    "figures": [
