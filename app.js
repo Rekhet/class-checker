@@ -588,6 +588,8 @@ function _validateGradSpec(raw, source = "graduation spec") {
   }
   _assertJson(raw.track == null || _isRecord(raw.track) || _isString(raw.track), source,
     "track has an invalid type");
+  _assertJson(raw.grad_course_policy == null || _isRecord(raw.grad_course_policy), source,
+    "grad_course_policy must be an object");
   if (raw.tracks != null) {
     _assertJson(Array.isArray(raw.tracks), source, "tracks must be an array");
     raw.tracks.forEach((track, i) => {
@@ -4765,6 +4767,7 @@ async function renderGrad() {
     return { name: c.name, sbjt_cd: c.sbjt_cd, credits: Number(m.credits ?? c.credits ?? 0) || 0,
       cls: m.classification || c.classification || [], dept: m.department || c.dept || c.department || "",
       college: m.college || c.college || "",
+      year: c.year || "", term: c.term || "", grading: m.grading || c.grading || "",
       // 강의언어: collected from 2026 2학기 on; null/undefined = unknown for that term
       lang: c.manual ? "" : (m.language ?? null) };
   });
@@ -4795,6 +4798,20 @@ async function renderGrad() {
     : [el("div", { className: "grad-note" },
       noMajor ? "주전공과 학번을 선택하면 계산합니다." : "전공을 추가하세요.")]));
 }
+// 학부 학과명 → 대학원 통합 개설 학과명 매핑 (카탈로그 기준)
+const _GRAD_DEPT_ALIASES = {
+  "역사학부": ["국사학과", "동양사학과", "서양사학과"],
+  "작곡과": ["음악과"], "음악학과": ["음악과"], "피아노과": ["음악과"], "성악과": ["음악과"], "관현악과": ["음악과"], "국악과": ["음악과"],
+  "동양화과": ["미술학과"], "서양화과": ["미술학과"], "조소과": ["미술학과"],
+  "물리교육과": ["과학교육과"], "화학교육과": ["과학교육과"], "생물교육과": ["과학교육과"], "지구과학교육과": ["과학교육과"],
+  "영어교육과": ["외국어교육과"], "불어교육과": ["외국어교육과"], "독어교육과": ["외국어교육과"],
+  "소비자아동학부": ["소비자학과", "아동가족학과"],
+  "바이오시스템·소재학부": ["바이오시스템공학과"],
+  "에너지자원공학과": ["에너지시스템공학부"], "원자핵공학과": ["에너지시스템공학부"],
+  "식물생산과학부": ["농생명공학부"], "응용생물화학부": ["농생명공학부"], "식품·동물생명공학부": ["농생명공학부"],
+  "산림과학부": ["농림생물자원학부"],
+  "조경·지역시스템공학부": ["생태조경·지역시스템공학부"],
+};
 function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, areaCodes, codeEquiv) {
   const canon = (c) => (codeEquiv || {})[c] || c;   // 코드 개편 정규화: 동일교과목은 같은 canonical로
   const suri = spec.suri || { seq: [], combined: null };
@@ -4802,6 +4819,44 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
 
   const isStat = (r) => _matchesDeptRule(r, spec.major_required_match) || _matchesDeptRule(r, spec.major_select_match);
   const hasCls = (r, t) => (r.cls || []).includes(t);
+  const isGradCourse = (r) => (r.cls || []).some((t) => GRAD_LEVELS.includes(t));
+  const isDoctorOnly = (r) => hasCls(r, "박사") && !hasCls(r, "석사") && !hasCls(r, "석박사통합");
+  const isThesis = (r) => hasCls(r, "논문");
+  const gp = spec.grad_course_policy || {};
+  const gradMinGrade = gp.min_grade ?? 3;
+  const admitYr = Number(entry?.year);
+  const estGradeOf = (r) => {
+    const cy = Number(r.year);
+    return Number.isFinite(admitYr) && admitYr > 2000 && Number.isFinite(cy) && cy > 2000
+      ? cy - admitYr + 1 : null;
+  };
+  const ownGradDepts = new Set([
+    ...(spec.major_select_match?.departments || []),
+    ...(spec.major_required_match?.departments || []),
+    ...(gp.depts || []),
+  ]);
+  for (const d of [...ownGradDepts]) for (const a of _GRAD_DEPT_ALIASES[d] || []) ownGradDepts.add(a);
+  if (spec.major) for (const a of _GRAD_DEPT_ALIASES[spec.major] || []) ownGradDepts.add(a);
+  const isGradOwnDept = (r) => isStat(r)
+    || [...ownGradDepts].some((d) => _deptMatches(r.dept, d))
+    || ((gp.colleges || []).length > 0 && (gp.colleges || []).includes(_rowCollege(r)));
+
+  // 학칙 제80조① + 교무처 수강신청 안내: 1·2학년(또는 작물생명과학 3학년 이하) 대학원 과목 수강분은 학사 졸업사정 유효학점 미산입
+  const gradUnderage = [];
+  const validRows = [];
+  for (const r of rows) {
+    if (isGradCourse(r)) {
+      const g = estGradeOf(r);
+      if (g != null && g < gradMinGrade) {
+        gradUnderage.push({ row: r, reason: gradMinGrade > 3
+          ? `${gradMinGrade}학년 이상만 인정 (${g}학년 추정 수강분)`
+          : `1·2학년 수강분 — 학사 졸업학점 미산입 (${gradMinGrade}학년 이상 인정)` });
+        continue;
+      }
+    }
+    validRows.push(r);
+  }
+
   const er = spec.external_recognition || {};
   const recogCodes = new Set((er.courses || []).map((c) => canon(c.code)));
   const recogPrefix = er.code_prefixes || [];
@@ -4813,16 +4868,16 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     const code = canon(r.sbjt_cd);
     if (recogCodes.has(code)) return true;                            // designated course — any classification
     if (recogPrefix.some((p) => code.startsWith(p))) return true;     // 공대공통 prefix — any classification
-    const isMajorCourse = hasCls(r, "전선") || hasCls(r, "전필");
+    const isMajorCourse = hasCls(r, "전선") || hasCls(r, "전필") || hasCls(r, "대학원");
     if (recogAnyDept && isMajorCourse) return true;                   // any other dept's 전공 course
     if (recogColl.includes(_rowCollege(r)) && isMajorCourse) return true;  // college 전공 course (2020~2025 fallback)
     if (recogDepts.some((x) => _deptMatches(r.dept, x)) && isMajorCourse) return true;
     return false;
   };
-  const _takenCanon = new Set(rows.map((r) => canon(r.sbjt_cd)));   // 수강 코드 정규화
+  const _takenCanon = new Set(validRows.map((r) => canon(r.sbjt_cd)));   // 수강 코드 정규화 (미산입 대학원 과목 제외)
   const takenCodes = { has: (code) => !!code && _takenCanon.has(canon(code)) };   // 전필 매칭 시 required 코드도 canon → 개편 전/후 코드 호환
   const _normTitle = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
-  const _takenTitles = new Set(rows.map((r) => _normTitle(r.name)).filter(Boolean));
+  const _takenTitles = new Set(validRows.map((r) => _normTitle(r.name)).filter(Boolean));
   const isCourseTaken = (c) => (c.code ? takenCodes.has(c.code) : !!(c.name && _takenTitles.has(_normTitle(c.name))));
 
   // 수리통계: 주전공·복수전공은 1+2 필수(M1399 불가), 부전공만 M1399로 대체 가능
@@ -4832,7 +4887,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const suriIllegal = !track.suri_sub && hasCombined;
   const hasSuriReq = (suri.seq || []).length > 0;
 
-  const totalCr = rows.reduce((s, r) => s + r.credits, 0);
+  const totalCr = validRows.reduce((s, r) => s + r.credits, 0);
   const reqBase = required.filter((c) => c.code && !suriCodes.has(c.code));   // 코드 없는 항목(이름만) 제외; 수리통계는 아래에서 트랙별로 처리
   const reqBaseTaken = reqBase.filter((c) => takenCodes.has(c.code));
   // 부전공: 수리통계는 1과목(대체 가능). 주전공·복수전공: 수리통계 1·2 = 2과목 별도.
@@ -4919,22 +4974,97 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     }
   }
 
-  // Partition taken major courses disjointly: 전공필수 (own-dept 전필 + explicit required) vs 전공선택 (own-dept 전선 + 타과 인정 전선)
-  const isReqRow = (r) => (isStat(r) && hasCls(r, "전필")) || isReqMatched(r);
-  const majorReqCr = rows.filter(isReqRow).reduce((s, r) => s + r.credits, 0);
-  const majorSelRows = rows.filter((r) => isStat(r) && hasCls(r, "전선") && !isReqMatched(r));
-  const recogRows = rows.filter((r) => isRecog(r) && !isReqMatched(r));
+  // Partition taken major courses disjointly:
+  // 전공필수 (undergrad own-dept 전필 + explicit required) vs 전공선택 (undergrad own-dept 전선 + 대학원 과목 인정 + 타과 인정)
+  const isReqRow = (r) => (!isGradCourse(r) && isStat(r) && hasCls(r, "전필")) || isReqMatched(r);
+  const majorReqCr = validRows.filter(isReqRow).reduce((s, r) => s + r.credits, 0);
+  const ugMajorSelRows = validRows.filter((r) => !isGradCourse(r) && isStat(r) && hasCls(r, "전선") && !isReqMatched(r));
+  const ugRecogRows = validRows.filter((r) => !isGradCourse(r) && isRecog(r) && !isReqMatched(r));
+
+  // 대학원 교과목 전공선택 인정 판정 (학칙 제80조① + 학과별 grad_course_policy)
+  const gradAllowedSet = (gp.allowed_codes || []).length ? new Set((gp.allowed_codes || []).map(canon)) : null;
+  const gradExclRe = gp.exclude_name_re ? new RegExp(gp.exclude_name_re) : null;
+  const gradOwnRows = [];
+  const gradExtRows = [];
+  const gradIssues = [...gradUnderage];
+  let anyGradTaken = gradUnderage.length > 0;
+  for (const r of validRows) {
+    if (!isGradCourse(r) || isReqMatched(r)) continue;
+    anyGradTaken = true;
+    if (isThesis(r)) {
+      gradIssues.push({ row: r, reason: "대학원 논문연구 과목 — 학부 전공선택 미인정" });
+      continue;
+    }
+    if (gp.no_doctor && isDoctorOnly(r)) {
+      gradIssues.push({ row: r, reason: "'박사' 과정 표기 과목 — 학부 수강·전공인정 불가" });
+      continue;
+    }
+    if (gp.main_only && entry.type !== "main") {
+      gradIssues.push({ row: r, reason: `${spec.major} 주전공 학생만 대학원 과목 전선 인정` });
+      continue;
+    }
+    if (gp.af_only && r.grading && !/^A/i.test(r.grading)) {
+      gradIssues.push({ row: r, reason: "A~F 평가 이론 과목만 전공선택 인정" });
+      continue;
+    }
+    if (gradExclRe && gradExclRe.test(r.name || "")) {
+      gradIssues.push({ row: r, reason: `제외 과목 (${gp.exclude_name_re})` });
+      continue;
+    }
+    const isGradMajorCls = hasCls(r, "전선") || hasCls(r, "전필") || hasCls(r, "대학원");
+    if (isGradOwnDept(r) && isGradMajorCls) {
+      if (gradAllowedSet && !gradAllowedSet.has(canon(r.sbjt_cd))) {
+        gradIssues.push({ row: r, reason: `지정 대학원 인정 과목(${gradAllowedSet.size}과목) 외` });
+        continue;
+      }
+      gradOwnRows.push(r);
+    } else if (!gp.exclude_external_grad && isRecog(r)) {
+      gradExtRows.push(r);
+    }
+  }
+
+  // 학기당 상한(per_term_max) 및 누적 상한(track_max / total_max) 적용
+  let gradOwnCr = 0;
+  const gradCapNotes = [];
+  if (gradOwnRows.length) {
+    if (gp.per_term_max != null) {
+      const byTerm = new Map();
+      for (const r of gradOwnRows) {
+        const tk = r.year || r.term ? `${r.year}|${r.term}` : "__single__";
+        byTerm.set(tk, (byTerm.get(tk) || 0) + r.credits);
+      }
+      for (const [tk, sum] of byTerm) {
+        const capped = Math.min(sum, gp.per_term_max);
+        gradOwnCr += capped;
+        if (sum > gp.per_term_max) {
+          const tLabel = tk === "__single__" ? "동일 학기" : semLabel(tk);
+          gradCapNotes.push(`${tLabel} 학기당 ${gp.per_term_max}학점 상한 초과분 ${sum - gp.per_term_max}학점 제외`);
+        }
+      }
+    } else {
+      gradOwnCr = gradOwnRows.reduce((s, r) => s + r.credits, 0);
+    }
+    const rawTotalCap = gp.track_max && track.key in gp.track_max ? gp.track_max[track.key] : gp.total_max;
+    if (rawTotalCap != null && gradOwnCr > rawTotalCap) {
+      gradCapNotes.push(`대학원 과목 누적 상한(${rawTotalCap}학점) 초과분 ${gradOwnCr - rawTotalCap}학점 제외`);
+      gradOwnCr = rawTotalCap;
+    }
+  }
+
+  const majorSelRows = [...ugMajorSelRows, ...gradOwnRows];
+  const recogRows = gp.counts_toward_recog_max ? [...ugRecogRows, ...gradExtRows, ...gradOwnRows] : [...ugRecogRows, ...gradExtRows];
   let recogCounted = recogRows;
   if (track.recog_max_courses != null)   // 과목 수 상한: 학점 높은 순 N과목만 인정(학생 유리)
     recogCounted = [...recogRows].sort((a, b) => b.credits - a.credits).slice(0, track.recog_max_courses);
   let recogCr = recogCounted.reduce((s, r) => s + r.credits, 0);
   if (track.recog_max != null) recogCr = Math.min(recogCr, track.recog_max);   // recog_max 학점 상한 (econ 12 / me 15 / stat 9; 부전공 0)
-  const illegalCr = suriIllegal ? rows.filter((r) => r.sbjt_cd === suri.combined.code).reduce((s, r) => s + r.credits, 0) : 0;
-  const selectCredits = majorSelRows.reduce((s, r) => s + r.credits, 0) + recogCr;
+  const illegalCr = suriIllegal ? validRows.filter((r) => r.sbjt_cd === suri.combined.code).reduce((s, r) => s + r.credits, 0) : 0;
+  const ugSelCr = ugMajorSelRows.reduce((s, r) => s + r.credits, 0);
+  const selectCredits = gp.counts_toward_recog_max ? ugSelCr + recogCr : ugSelCr + gradOwnCr + recogCr;
   const majorCr = majorReqCr + selectCredits - illegalCr;
   const selectMinCredits = Math.max(0, track.major_min_credits - reqCreditsFixed);
 
-  const gyRows = rows.filter((r) => hasCls(r, "교양"));
+  const gyRows = validRows.filter((r) => hasCls(r, "교양"));
   const gyBuckets = (ruleset && ruleset.buckets) || [];
   const byKey = {}; gyBuckets.forEach((b) => { byKey[b.key] = b; });
   const flexRecog = (areaCodes && areaCodes.flex_recognition) || {};
@@ -5118,10 +5248,10 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     bucketEval[b.key] = { needMin, crOk, met, warnHint };
   });
 
-  const deptGenMet = (g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
+  const deptGenMet = (g) => validRows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
   const engMin = track.english_min_courses ?? spec.english_min_courses ?? 1;
-  const engFound = rows.filter((r) => r.lang === "영어").length;
-  const engUnknown = rows.filter((r) => r.lang == null).length;
+  const engFound = validRows.filter((r) => r.lang === "영어").length;
+  const engUnknown = validRows.filter((r) => r.lang == null).length;
   const engManual = !!(_gradState.eng || {})[blkIdx];
   const engMet = !track.general || engFound >= engMin || engManual;
   const gyAllMet = !track.general || (
@@ -5190,25 +5320,44 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   if (track.select_min > 0) major.append(_gradBar("전공선택 (과목 수)", majorSelRows.length, track.select_min, "과목"));
   if (selectMinCredits > 0) major.append(_gradBar("전공선택 (학점)", selectCredits, selectMinCredits, "학점"));
   if (recogCr) major.append(el("div", { className: "grad-note" }, `전공선택인정: ${recogCr}학점 반영`));
+  if (gradOwnCr) major.append(el("div", { className: "grad-note" }, `대학원 과목 전공선택: ${gradOwnCr}학점 반영`));
+  gradCapNotes.forEach((msg) => major.append(el("div", { className: "grad-flag warn" },
+    icon("warning", "is-sm"), el("span", {}, msg))));
+  if (gradIssues.length) {
+    gradIssues.forEach(({ row: r, reason }) => major.append(el("div", { className: "grad-flag warn" },
+      icon("warning", "is-sm"), el("span", {}, `대학원 과목 미인정 · ${r.name} (${r.sbjt_cd}): ${reason}`))));
+  }
+  if (anyGradTaken && gp.note) major.append(el("div", { className: "grad-note" }, `· 대학원 과목 규정: ${gp.note}`));
   const courseLine = (r, includeDept = true) => el("div", { className: "gfold-row" },
     el("span", { className: "gfr-name" }, r.name),
     el("span", { className: "gfr-code" }, r.sbjt_cd),
     el("span", { className: "gfr-cr" }, `${r.credits}학점`),
     ...(includeDept ? [el("span", { className: "gfr-dept" }, r.dept || "—")] : []));
-  if (majorSelRows.length || recogRows.length) {
+  const foldCount = ugMajorSelRows.length + gradOwnRows.length + (gp.counts_toward_recog_max ? ugRecogRows.length + gradExtRows.length : recogRows.length);
+  if (foldCount) {
     const fold = el("details", { className: "grad-fold" });
-    fold.append(el("summary", {}, `전공선택 인정 과목 ${majorSelRows.length + recogRows.length}개 · ${selectCredits}학점`));
-    if (majorSelRows.length) {
+    fold.append(el("summary", {}, `전공선택 인정 과목 ${foldCount}개 · ${selectCredits}학점`));
+    if (ugMajorSelRows.length) {
       fold.append(el("div", { className: "gfold-grp" }, "전공 (전선)"));
-      majorSelRows.forEach((r) => fold.append(courseLine(r)));
+      ugMajorSelRows.forEach((r) => fold.append(courseLine(r)));
     }
-    if (recogRows.length) {
+    if (gradOwnRows.length) {
+      const gCapParts = [];
+      if (gp.per_term_max != null) gCapParts.push(`학기당 최대 ${gp.per_term_max}학점`);
+      const tc = gp.track_max && track.key in gp.track_max ? gp.track_max[track.key] : gp.total_max;
+      if (tc != null) gCapParts.push(`최대 ${tc}학점`);
+      const gCap = gCapParts.length ? ` (${gCapParts.join(", ")}, 반영 ${gradOwnCr}학점)` : ` (반영 ${gradOwnCr}학점)`;
+      fold.append(el("div", { className: "gfold-grp" }, "대학원 과목 (전선 인정)" + gCap));
+      gradOwnRows.forEach((r) => fold.append(courseLine(r)));
+    }
+    const extDisplayRows = gp.counts_toward_recog_max ? [...ugRecogRows, ...gradExtRows] : recogRows;
+    if (extDisplayRows.length) {
       const capParts = [];
       if (track.recog_max_courses != null) capParts.push(`최대 ${track.recog_max_courses}과목`);
       if (track.recog_max != null) capParts.push(`최대 ${track.recog_max}학점`);
       const cap = capParts.length ? ` (${capParts.join(", ")}, 반영 ${recogCr})` : "";
       fold.append(el("div", { className: "gfold-grp" }, "타과 인정" + cap));
-      recogRows.forEach((r) => fold.append(courseLine(r)));
+      extDisplayRows.forEach((r) => fold.append(courseLine(r)));
     }
     major.append(fold);
   }

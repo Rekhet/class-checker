@@ -14,7 +14,14 @@
   "major_double_credits": 39,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_required_match": { "departments": ["종교학과"], "classifications": ["전필"] },
+  "major_required_match": {
+    "departments": [
+      "종교학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_select_match": {
     "departments": [
       "종교학과"
@@ -69,5 +76,9 @@
     "전공필수(코드 미표기라 required.all 미생성): 주전공/복수전공 2019학번~ 3과목(종교학의전개·한국종교·종교학졸업논문지도; ~2018 2과목). 부전공은 1과목(~2018 한국종교 / 2019~ 종교학의전개 또는 한국종교). 전공 39학점 이상에 전필 포함, 전선 학점으로 산입(근사).",
     "외국어진행강좌 ≥3과목(전공 또는 종교학과 교수 개설 종교학 관련 교양 1과목 포함). 제2외국어 9학점은 교양(hum_2025) 측; 복수전공(타단대) 1과목 C-↑.",
     "소그룹고전원전읽기 1, 삶과인문학(신입생), 졸업논문 발표. 제2전공 선택 시 해당 전공 졸업요건도 충족."
-  ]
+  ],
+  "grad_course_policy": {
+    "min_grade": 3,
+    "note": "수강신청 전 지도교수 상의·학과장 이메일 사전승인 필수(교과구분 유지, 졸업사정 시 전공 입력)."
+  }
 }

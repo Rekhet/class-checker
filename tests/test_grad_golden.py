@@ -73,7 +73,9 @@ async () => {
     // so the credit bars are met whenever the catalog offers enough courses
     const sel = [];
     let cr = 0;
-    for (const c of byCode.values()) {
+    const ugVals = [...byCode.values()].filter((c) => (c.classification || []).includes("학사"));
+    const nonUgVals = [...byCode.values()].filter((c) => !(c.classification || []).includes("학사"));
+    for (const c of [...ugVals, ...nonUgVals]) {
       if (cr >= (track.major_min_credits || 0) + 3) break;
       if (req.has(c.sbjt_cd) || !(c.classification || []).includes("전선")) continue;
       if (!_matchesDeptRule(c, spec.major_select_match) && !_matchesDeptRule(c, spec.major_required_match)) continue;

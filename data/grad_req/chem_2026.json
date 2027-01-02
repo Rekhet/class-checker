@@ -186,5 +186,16 @@
       "약학대학",
       "공과대학"
     ]
+  },
+  "grad_course_policy": {
+    "min_grade": 3,
+    "track_max": {
+      "single": 6,
+      "multi": 3,
+      "double": 3,
+      "minor": 0
+    },
+    "af_only": true,
+    "note": "화학부 개설 대학원 이론 과목(A~F 평가)만 심화전공 6학점·병행/복수 3학점까지 전선 인정."
   }
 }

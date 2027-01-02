@@ -285,6 +285,61 @@ class UIFiltersRedesignTests(WebTestCase):
               ], [], { type: 'main', major: '수학교육과', year: '2026' }, 0, mathEduGyo, ac, ce);
               const mathEduWriteCard = [...rMathEduSub.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('글쓰기와 말하기'));
 
+              // 7) Graduate course recognition rules (Working/regulation/REPORT.md):
+              //    - 경제학부(2024학번): 2학년(2025) 제외, 3학년(2026-1) 9학점 → 학기당 6학점 상한 + 박사 표기 불가, 4학년(2027-1) 6학점 → 누적 12학점
+              const econGradRows = [
+                { name: '대학원미시(2학년)', sbjt_cd: '212.500', credits: 3, cls: ['석박사통합', '전필'], dept: '경제학부', year: '2025', term: 'U000200001U000300001' },
+                { name: '미시경제이론', sbjt_cd: '212.501', credits: 3, cls: ['석박사통합', '전필'], dept: '경제학부', year: '2026', term: 'U000200001U000300001' },
+                { name: '거시경제이론', sbjt_cd: '212.502', credits: 3, cls: ['석박사통합', '전선'], dept: '경제학부', year: '2026', term: 'U000200001U000300001' },
+                { name: '계량경제이론', sbjt_cd: '212.503', credits: 3, cls: ['석사', '전선'], dept: '경제학부', year: '2026', term: 'U000200001U000300001' },
+                { name: '박사전용특강', sbjt_cd: '212.799', credits: 3, cls: ['박사', '전선'], dept: '경제학부', year: '2026', term: 'U000200001U000300001' },
+                { name: '고급금융경제', sbjt_cd: '212.601', credits: 3, cls: ['석박사통합', '전선'], dept: '경제학부', year: '2027', term: 'U000200001U000300001' },
+                { name: '고급국제경제', sbjt_cd: '212.602', credits: 3, cls: ['석박사통합', '전선'], dept: '경제학부', year: '2027', term: 'U000200001U000300001' },
+              ];
+              const econSpec = await _loadGradSpec('econ_2023_2024.json');
+              const rEconGrad = _gradAuditBlock(econSpec, econSpec.tracks[0], econGradRows, [], { type: 'main', major: '경제학부', year: '2024' }, 0, socGyo, ac, ce);
+              const econGradText = rEconGrad.node.textContent;
+
+              //    - 화학부: 심화 6학점 vs 병행 3학점, S/U 제외
+              const chemSpec = await _loadGradSpec('chem_2026.json');
+              const chemGyo = await _loadGyo(chemSpec.general);
+              const chemRows = [
+                { name: '고급유기화학', sbjt_cd: '303.501', credits: 3, cls: ['석박사통합', '전선'], dept: '화학부', year: '2027', term: 'U000200001U000300001', grading: 'A~F' },
+                { name: '고급무기화학', sbjt_cd: '303.502', credits: 3, cls: ['석박사통합', '전선'], dept: '화학부', year: '2027', term: 'U000200001U000300001', grading: 'A~F' },
+                { name: '고급물리화학', sbjt_cd: '303.503', credits: 3, cls: ['석박사통합', '전선'], dept: '화학부', year: '2027', term: 'U000200001U000300001', grading: 'A~F' },
+                { name: '화학세미나SU', sbjt_cd: '303.599', credits: 3, cls: ['석박사통합', '전선'], dept: '화학부', year: '2027', term: 'U000200001U000300001', grading: 'S/U' },
+              ];
+              const rChemSingle = _gradAuditBlock(chemSpec, chemSpec.tracks.find((t) => t.key === 'single'), chemRows, [], { type: 'main', major: '화학부', year: '2025' }, 0, chemGyo, ac, ce);
+              const rChemMulti = _gradAuditBlock(chemSpec, chemSpec.tracks.find((t) => t.key === 'multi'), chemRows, [], { type: 'main', major: '화학부', year: '2025' }, 0, chemGyo, ac, ce);
+
+              //    - 화학생물공학부: 지정 5과목(458.501 이동현상)만 인정, 외 제외
+              const cbeSpec = await _loadGradSpec('cbe_2026.json');
+              const cbeGyo = await _loadGyo(cbeSpec.general);
+              const rCbeGrad = _gradAuditBlock(cbeSpec, cbeSpec.tracks[0], [
+                { name: '이동현상', sbjt_cd: '458.501', credits: 3, cls: ['석박사통합', '전선'], dept: '화학생물공학부', year: '2027', term: 'U000200001U000300001' },
+                { name: '비지정대학원과목', sbjt_cd: '458.999', credits: 3, cls: ['석박사통합', '전선'], dept: '화학생물공학부', year: '2027', term: 'U000200001U000300001' },
+              ], [], { type: 'main', major: '화학생물공학부', year: '2025' }, 0, cbeGyo, ac, ce);
+
+              //    - 식물생산과학부(작물생명과학): 4학년만 허용 (3학년 제외)
+              const plantSpec = await _loadGradSpec('plantsci_2026.json');
+              const plantGyo = await _loadGyo(plantSpec.general);
+              const rPlant3 = _gradAuditBlock(plantSpec, plantSpec.tracks[0], [
+                { name: '작물생리특론', sbjt_cd: '500.501', credits: 3, cls: ['석박사통합', '전선'], dept: '식물생산과학부', year: '2027', term: 'U000200001U000300001' },
+              ], [], { type: 'main', major: '식물생산과학부', year: '2025' }, 0, plantGyo, ac, ce);
+
+              //    - 경영학과: 복수전공 불인정 (주전공만 인정)
+              const bizSpec = await _loadGradSpec('biz_2026.json');
+              const rBizDouble = _gradAuditBlock(bizSpec, bizSpec.tracks.find((t) => t.key === 'double'), [
+                { name: '고급재무론', sbjt_cd: '252.501', credits: 3, cls: ['석박사통합', '전선'], dept: '경영학과', year: '2027', term: 'U000200001U000300001' },
+              ], [], { type: 'double', major: '경영학과', year: '2025' }, 0, null, ac, ce);
+
+              //    - 통계학과: 데사원 지정 대학원 과목(M3224.000400) 3학년 타과 전선 인정
+              const statSpec = await _loadGradSpec('stat_2026.json');
+              const statGyo = await _loadGyo(statSpec.general);
+              const rStatGrad = _gradAuditBlock(statSpec, statSpec.tracks[0], [
+                { name: '머신러닝 및 딥러닝 1', sbjt_cd: 'M3224.000400', credits: 3, cls: ['석박사통합', '전선'], dept: '데이터사이언스학과', year: '2027', term: 'U000200001U000300001' },
+              ], [], { type: 'main', major: '통계학과', year: '2025' }, 0, statGyo, ac, ce);
+
               return {
                 socHas4Areas: socText.includes('1/4영역'),
                 socSciMet: socText.includes('자연과 기술·생명과 환경') && socText.includes('3 / 3학점'),
@@ -304,6 +359,18 @@ class UIFiltersRedesignTests(WebTestCase):
                 cons26Cutoff900: rCons26.node.textContent.includes('TEPS 900점(New 525점)'),
                 vetNoEngPartial: !!vetNoEngCard && !vetNoEngCard.classList.contains('ok') && vetNoEngCard.classList.contains('partial'),
                 mathEduSubOk: !!mathEduWriteCard && mathEduWriteCard.classList.contains('ok') && rMathEduSub.node.textContent.includes('수학 논리 및 논술 대체'),
+                econGrad12CrAndGuards: econGradText.includes('대학원 과목 전공선택: 12학점 반영')
+                  && econGradText.includes('1·2학년 수강분')
+                  && econGradText.includes('학기당 6학점 상한 초과분 3학점 제외')
+                  && econGradText.includes("'박사' 과정 표기 과목"),
+                chemGradCapsAndAF: rChemSingle.node.textContent.includes('대학원 과목 전공선택: 6학점 반영')
+                  && rChemSingle.node.textContent.includes('A~F 평가 이론 과목만')
+                  && rChemMulti.node.textContent.includes('대학원 과목 전공선택: 3학점 반영'),
+                cbeOnly5Allowed: rCbeGrad.node.textContent.includes('대학원 과목 전공선택: 3학점 반영')
+                  && rCbeGrad.node.textContent.includes('지정 대학원 인정 과목(5과목) 외'),
+                plantRequires4thYr: rPlant3.node.textContent.includes('4학년 이상만 인정'),
+                bizDoubleBlocked: rBizDouble.node.textContent.includes('주전공 학생만 대학원 과목 전선 인정'),
+                statDsGradRecog: rStatGrad.node.textContent.includes('전공선택인정: 3학점 반영'),
                 hstNums,
                 hstHasAll6Req: hstText.includes('전공필수 (2/6과목 · 18학점)')
                   && hstText.includes('과학기술의학 1') && hstText.includes('과학기술의학 2')
@@ -331,6 +398,12 @@ class UIFiltersRedesignTests(WebTestCase):
                 "cons26Cutoff900": True,
                 "vetNoEngPartial": True,
                 "mathEduSubOk": True,
+                "econGrad12CrAndGuards": True,
+                "chemGradCapsAndAF": True,
+                "cbeOnly5Allowed": True,
+                "plantRequires4thYr": True,
+                "bizDoubleBlocked": True,
+                "statDsGradRecog": True,
                 "hstNums": ["9 / 39학점", "2 / 6과목", "3 / 21학점"],
                 "hstHasAll6Req": True,
                 "hstFoldHasPhysio": True,

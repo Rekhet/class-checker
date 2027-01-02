@@ -179,5 +179,9 @@
   "external_recognition": {
     "any_dept": true,
     "approval_max_credits": 6
+  },
+  "grad_course_policy": {
+    "min_grade": 3,
+    "note": "학과 사무실 경유 학과장 승인 후 교과구분 '대학원→전선' 정정으로 전선 인정(학·석사 중복 불가)."
   }
 }

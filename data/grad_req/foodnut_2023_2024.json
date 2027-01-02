@@ -108,5 +108,9 @@
     ],
     "any_dept": true,
     "approval_max_credits": 9
+  },
+  "grad_course_policy": {
+    "min_grade": 3,
+    "note": "3학년 이상 개강 전 학과장(과교수회의) 사전승인·담당교수 허락 필수(1·2학년 수강분 졸업·통산 모두 불가)."
   }
 }
