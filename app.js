@@ -21,8 +21,16 @@ const SEMESTER_LABEL = {
 };
 const ADMIN_TERMS = Object.entries(SEMESTER_LABEL)
   .map(([code, label]) => ({ code, label }));
-const PALETTE = ["#376dc8", "#2e9e6b", "#c87a37", "#8b5cf6", "#c8485a",
-  "#0d9488", "#d4a017", "#5b48b0", "#1f7a8c", "#b5446e"];
+const PALETTE = Array.from({ length: 10 }, (_, i) => `var(--course-${i})`);
+// Independent Light PNG export theme (Codex design spec §9.2 — consistent regardless of screen dark mode)
+const PNG_THEME = {
+  paper: "#FFFFFF", ink: "#1E2335", muted: "#505B72", faint: "#606B82", meta: "#444E65",
+  grid: "#DCE0EA", halfGrid: "#EEF0F5", conflict: "#A62942", warning: "#884909", removedBg: "#EEF0F6",
+  course: ["#3564AD", "#94600E", "#137369", "#915583", "#536097",
+    "#A24B37", "#467139", "#7854A2", "#136C89", "#965067"],
+  courseBg: ["#DBE3F0", "#ECE2D4", "#D5E6E4", "#EBE0E9", "#E0E2EC",
+    "#EEDFDB", "#DEE5DB", "#E7E0EE", "#D5E5EA", "#ECE0E4"],
+};
 
 // Sheets are id-keyed: lightweight metadata (names/counts/order) for ALL sheets,
 // but each sheet's class list lives in its own localStorage key and is loaded on
@@ -69,13 +77,31 @@ const iconPaths = {
   copy: "M9 9h12v12H9zM15 6V3H3v12h3",
   star: "m12 2 3 6.4 7 1-5 5 1.2 7L12 18l-6.2 3.4L7 14.4l-5-5 7-1Z",
   check: "M4 12l5 5L20 6",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21a2.5 2.5 0 0 0 4 0",
+  bellOff: "M3 3l18 18M6.3 6.3A6 6 0 0 0 6 8c0 7-3 7-3 9h14M9.4 2.6A6 6 0 0 1 18 8c0 2.5.4 4.2 1 5.4M10 21a2.5 2.5 0 0 0 4 0",
+  warning: "M10.3 4.4a2 2 0 0 1 3.4 0l8 13.6a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3l8-13.6ZM12 9v4m0 3v.3",
+  circle: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Z",
+  circleCheck: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12l3 3 5-6",
+  circleX: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 9l6 6m0-6-6 6",
+  circleMinus: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8 12h8",
+  arrowLeft: "M20 12H4m7-7-7 7 7 7",
+  arrowRight: "M4 12h16m-7-7 7 7-7 7",
+  arrowUp: "M12 20V4m-7 7 7-7 7 7",
+  arrowDown: "M12 4v16m-7-7 7 7 7-7",
+  chevronLeft: "M15 5l-7 7 7 7",
+  chevronRight: "M9 5l7 7-7 7",
+  chevronDown: "M5 9l7 7 7-7",
+  external: "M14 3h7v7M21 3 10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
+  trash: "M3 6h18M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7",
 };
-function icon(name) {
+function icon(name, size) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
   svg.classList.add("ui-icon");
+  if (size) svg.classList.add(size);
   const path = document.createElementNS(ns, "path");
   path.setAttribute("d", iconPaths[name]);
   svg.append(path);
@@ -1033,11 +1059,12 @@ function _otherSemesterSheets() {
   }
   return [...n].sort((a, b) => semRankKey(b[0]) - semRankKey(a[0]));
 }
-function colorFor(c) {
+function colorIndexFor(c) {
   let h = 0; const k = classKey(c);
   for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0;
-  return PALETTE[h % PALETTE.length];
+  return h % PALETTE.length;
 }
+function colorFor(c) { return PALETTE[colorIndexFor(c)]; }
 function periodLabel(p) { return String(8 + p).padStart(2, "0"); }
 function hhmm(min) {
   return `${String((min / 60) | 0).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
@@ -1159,7 +1186,7 @@ function openTimeModal() {
     el("div", {}, el("h3", { id: "timeModalTitle" }, "시간대 선택"),
       el("p", {}, "한 칸은 30분입니다. 누르거나 드래그해 선택하세요.",
         el("span", { className: "tg-touch-hint" }, "왼쪽 시간 열을 쓸어 올리면 저녁 시간도 볼 수 있어요."))),
-    el("button", { type: "button", className: "d-close", "aria-label": "닫기", onclick: closeTimeModal }, "×"));
+    el("button", { type: "button", className: "d-close", "aria-label": "닫기", onclick: closeTimeModal }, icon("close")));
 
   // mode bar + legend
   const mkModeBtn = (mode, text) => {
@@ -1364,7 +1391,7 @@ function buildFilters() {
     type: "button", id: "timeFilterClear", className: "time-filter-clear",
     title: "시간대 조건 초기화", "aria-label": "시간대 조건 초기화", hidden: true,
     onclick: () => { _timeCells.clear(); updateTimeFilterButton(); updateFilterPending(); },
-  }, "×");
+  }, icon("close", "is-sm"));
   grid.append(el("div", { className: "time-field" }, "시간대",
     el("div", { className: "time-filter-ctl" }, timeBtn, timeClr)));
   adv.append(grid);
@@ -2101,7 +2128,11 @@ function _buildTab(id, i) {               // one tab node (metadata-only)
     ...(active ? [] : [el("span", { className: "sheet-count" }, String(meta.counts[id] ?? 0))]));
   if (active) main.setAttribute("aria-current", "true");
   const chg = _sheetChanges[id];
-  if (chg) main.append(el("span", { className: "sheet-chg", title: `변경 ${chg.chg.length + chg.rm.length}건` }, "●"));
+  if (chg) {
+    const cnt = chg.chg.length + chg.rm.length;
+    main.append(el("span", { className: "sheet-chg", title: `변경 ${cnt}건`, "aria-hidden": "true" }));
+    main.setAttribute("aria-label", `${name} (변경 ${cnt}건)`);
+  }
   if (id === _renamingId) {
     const input = el("input", { type: "text", className: "sheet-rename", value: name,
       "aria-label": "시간표 이름", maxLength: 40 });
@@ -2125,16 +2156,16 @@ function _buildSheetPicker(group) {
     onchange: (e) => switchSheet(Number(e.target.value)) });
   group.forEach(({ id, i }) => {
     const o = el("option", { value: String(i) },
-      `${meta.names[id] || "시간표"} (${meta.counts[id] ?? 0})${_sheetChanges[id] ? " ⚠" : ""}`);
+      `${meta.names[id] || "시간표"} (${meta.counts[id] ?? 0})${_sheetChanges[id] ? " (변경 있음)" : ""}`);
     if (i === meta.active) o.selected = true;
     sel.append(o);
   });
   return el("div", { className: "sheet-picker" },
     sel,
-    el("button", { type: "button", className: "sheet-mini", title: "이름 변경",
-      onclick: () => renameSheet(meta.active) }, "✎"),
-    el("button", { type: "button", className: "sheet-mini", title: "삭제",
-      onclick: () => deleteSheet(meta.active) }, "×"),
+    el("button", { type: "button", className: "sheet-mini", title: "이름 변경", "aria-label": "이름 변경",
+      onclick: () => renameSheet(meta.active) }, icon("edit")),
+    el("button", { type: "button", className: "sheet-mini", title: "삭제", "aria-label": "삭제",
+      onclick: () => deleteSheet(meta.active) }, icon("trash")),
     el("span", { className: "sheet-total" }, `${group.length}개`));
 }
 function _buildSemToggle() {
@@ -2229,7 +2260,7 @@ function addToTT(c) {
   timetable.push(entryFrom(c));
   _commitTT();
   const clashNote = clashes.length
-    ? ` · ⚠ 시간 겹침: ${clashes.slice(0, 2).map((x) => x.name).join(", ")}${clashes.length > 2 ? ` 외 ${clashes.length - 2}개` : ""}`
+    ? ` · 시간 겹침: ${clashes.slice(0, 2).map((x) => x.name).join(", ")}${clashes.length > 2 ? ` 외 ${clashes.length - 2}개` : ""}`
     : "";
   if (sibling) {
     showToast(`같은 과목(${sibling.lt_no}분반)이 이미 있습니다${clashNote}`, [
@@ -2364,14 +2395,14 @@ function renderWishlist() {
   const cnt = $("#wishCount"); if (cnt) cnt.textContent = String(wishlist.length);
   const panel = $("#wishPanel"); if (!panel || panel.classList.contains("hidden")) return;
   if (!wishlist.length) {
-    panel.replaceChildren(el("div", { className: "wish-empty" }, "찜한 강좌가 없습니다. 검색 결과의 ☆를 눌러 저장하세요."));
+    panel.replaceChildren(el("div", { className: "wish-empty" }, "찜한 강좌가 없습니다. 검색 결과에서 찜 버튼을 눌러 저장하세요."));
     return;
   }
   const inTT = new Set(timetable.map(classKey));
   const bar0 = el("div", { className: "wish-actions" },
-    el("button", { type: "button", className: "wish-mini", onclick: () => watchWishlist(),
+    el("button", { type: "button", className: "wish-mini icon-label", onclick: () => watchWishlist(),
       title: "찜한 강좌에 여석이 생기면 알려 드립니다 (사이트가 열려 있는 동안)" },
-      "🔔 찜한 강좌 모두 여석 알림"));
+      icon("bell", "is-sm"), "찜한 강좌 모두 여석 알림"));
   panel.replaceChildren(bar0, ...wishlist.map((c) => {
     const added = inTT.has(classKey(c));
     const bar = el("span", { className: "wbar" }); bar.style.background = colorFor(c);
@@ -2382,8 +2413,11 @@ function renderWishlist() {
           + `${c.lt_no ? c.lt_no + "분반 · " : ""}${c.professor || "교수 미정"} · ${c.credits ?? "?"}학점 · `
           + `${slotSummary(c.slots).join(", ") || "시간미정"}`)),
       el("button", { className: "wadd" + (added ? " added" : ""), disabled: added,
-        title: added ? "이미 추가됨" : "시간표에 추가", onclick: () => addToTT(c) }, added ? "✓" : "담기"),
-      el("button", { className: "wdel", title: "찜 해제", onclick: () => toggleWish(c) }, "✕"));
+        title: added ? "이미 추가됨" : "시간표에 추가",
+        "aria-label": added ? "이미 추가됨" : `${c.name} 시간표에 추가`,
+        onclick: () => addToTT(c) }, added ? icon("check", "is-sm") : "담기"),
+      el("button", { className: "wdel", title: "찜 해제", "aria-label": `${c.name} 찜 해제`,
+        onclick: () => toggleWish(c) }, icon("close", "is-sm")));
   }));
 }
 function toggleWishPanel(force) {
@@ -2525,7 +2559,7 @@ function renderChangeNotice() {
     const items = [_chipList("시간 변경", mine.chg, "is-chg"), _chipList("폐강", mine.rm, "is-rm")].filter(Boolean);
     kids.push(el("span", { className: "chg-lead" }, "변경된 강좌:"), ...items,
       el("button", { type: "button", className: "chg-dismiss", title: "확인",
-        onclick: () => { (meta.seen ||= {})[aid] = mine.sig; _saveMeta(); renderTT(); } }, "확인 ×"));
+        onclick: () => { (meta.seen ||= {})[aid] = mine.sig; _saveMeta(); renderTT(); } }, "확인", icon("close", "is-sm")));
   }
   if (others.length) {
     const n = others.reduce((s, id) => s + _sheetChanges[id].chg.length + _sheetChanges[id].rm.length, 0);
@@ -2534,7 +2568,7 @@ function renderChangeNotice() {
         const targetId = others[0];
         if (meta.sems[targetId] && meta.sems[targetId] !== meta.cur) switchSemester(meta.sems[targetId]);
         switchSheet(meta.ids.indexOf(targetId));
-      } }, `다른 시간표 ${others.length}개에 변경 ${n}건 →`));
+      } }, `다른 시간표 ${others.length}개에 변경 ${n}건`, icon("arrowRight", "is-sm")));
   }
   notice.replaceChildren(...kids);
   notice.classList.remove("hidden");
@@ -2710,8 +2744,8 @@ function renderDetail() {
   const head = el("div", { className: "d-head" },
     el("div", { className: "d-head-row" },
       el("div", { className: "d-title" }, bar, el("h3", { id: "detailTitle" }, c.name)),
-      el("button", { className: "d-close", title: "닫기", "aria-label": "닫기", textContent: "×",
-        onclick: () => closeDetail() })),
+      el("button", { className: "d-close", title: "닫기", "aria-label": "닫기",
+        onclick: () => closeDetail() }, icon("close"))),
     el("div", { className: "d-sub" }, `${c.professor || "미정"} · ${c.department || "-"}`));
 
   const body = el("div", { className: "d-body" });
@@ -2854,10 +2888,12 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
           + (c.timeChanged ? " changed" : "") + (c.removed ? " removed" : ""),
         title: `${c.name}\n${c.professor || "미정"} · ${c.sbjt_cd}(${c.lt_no})`
           + `\n${hhmm(m.a)}~${hhmm(m.b)}`
-          + (c.timeChanged ? "\n⚠ 시간 변경됨" : "")
-          + (c.removed ? "\n⚠ 폐강/삭제됨" : ""),
+          + (c.timeChanged ? "\n시간 변경됨" : "")
+          + (c.removed ? "\n폐강/삭제됨" : ""),
       });
-      b.style.setProperty("--course", colorFor(c));
+      const ci = colorIndexFor(c);
+      b.dataset.courseIndex = String(ci);
+      b.style.setProperty("--course", PALETTE[ci]);
       b.style.top = (y(m.a) + 1) + "px";
       b.style.height = h + "px";
       // phones: side-by-side lanes would be ~26px wide; stack full width instead
@@ -2990,17 +3026,19 @@ function renderTTList() {
     const meta = (c.manual ? "" : `${c.lt_no ? c.lt_no + "분반 · " : ""}${c.professor || "교수 미정"} · `)
       + (c.credits != null ? c.credits + "학점 · " : "")
       + (times.length ? times.join(", ") : "시간 미정")
-      + (c.manual ? " · 직접추가" : "")
-      + (!c.removed && overlapsBusy(c, busy) ? " · ⚠ 시간 겹침" : "");
+      + (c.manual ? " · 직접추가" : "");
+    const hasClash = !c.removed && overlapsBusy(c, busy);
+    const metaEl = el("div", { className: "li-meta" }, meta);
+    if (hasClash) metaEl.append(" · ", el("span", { className: "li-clash" }, icon("warning", "is-sm"), "시간 겹침"));
     const row = el("div", { className: "tt-li" + (c.removed ? " removed" : "") },
       el("span", { className: "li-dot" }),
       el("div", { className: "li-text", onclick: () => openDetail(c) },
         el("div", { className: "li-name" }, c.name),
-        el("div", { className: "li-meta" }, meta)),
+        metaEl),
       el("button", {
-        className: "li-del", title: "삭제", textContent: "×",
+        className: "li-del", title: "삭제", "aria-label": `${c.name} 삭제`,
         onclick: () => removeFromTT(c),
-      }),
+      }, icon("close", "is-sm")),
     );
     activatable(row.querySelector(".li-text"), `${c.name} 상세 보기`);
     row.querySelector(".li-dot").style.background = colorFor(c);
@@ -3262,46 +3300,46 @@ function _wrapText(ctx, text, maxW) {
   if (line) out.push(line);
   return out;
 }
-function exportTTPng() {
+async function exportTTPng() {
   flushUI();                                  // grid may have a pending coalesced render
+  if (document.fonts?.ready) { try { await document.fonts.ready; } catch { /* ignore */ } }
   const root = $("#ttGrid");
   const ttx = root && root.querySelector(".ttx");
   if (!ttx) { notify("시간표가 비어 있습니다."); return; }
   const base = root.getBoundingClientRect();   // includes the separate header row
-  const scale = 2, TOP = 34;
+  const scale = 2, TOP = 38;
   const credits = timetable.reduce((n, c) => n + (Number(c.credits) || 0), 0);
   const title = `${meta.names[activeId()] || "시간표"} · ${semLabel(meta.cur)} · 총 ${credits}학점`;
   const tba = timetable.filter((c) => !(c.slots || []).some((x) => x.start_time));
   const measure = document.createElement("canvas").getContext("2d");
-  measure.font = "11px 'Noto Sans KR', sans-serif";
+  measure.font = "500 12px 'Noto Sans KR', sans-serif";
   const tbaLines = tba.length ? _wrapText(measure,
     "시간미정: " + tba.map((c) => `${c.name}${c.lt_no ? `(${c.lt_no})` : ""}`).join(", "), base.width - 24) : [];
-  const BOTTOM = tbaLines.length ? 26 + tbaLines.length * 16 : 0;
+  const BOTTOM = tbaLines.length ? 28 + tbaLines.length * 18 : 0;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(base.width * scale);
   canvas.height = Math.ceil((base.height + TOP + BOTTOM) * scale);
   const ctx = canvas.getContext("2d");
   ctx.scale(scale, scale);
   ctx.textBaseline = "middle";
-  ctx.fillStyle = "#FBFBFA"; ctx.fillRect(0, 0, base.width, base.height + TOP + BOTTOM);
-  ctx.fillStyle = "#1A1A19"; ctx.font = "700 14px 'Noto Sans KR', sans-serif"; ctx.textAlign = "left";
+  ctx.fillStyle = PNG_THEME.paper; ctx.fillRect(0, 0, base.width, base.height + TOP + BOTTOM);
+  ctx.fillStyle = PNG_THEME.ink; ctx.font = "700 16px 'Noto Sans KR', sans-serif"; ctx.textAlign = "left";
   ctx.fillText(title, 12, TOP / 2);
-  ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#5F5E5A";
-  tbaLines.forEach((ln, i) => ctx.fillText(ln, 12, TOP + base.height + 24 + i * 16));
+  ctx.font = "500 12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = PNG_THEME.muted;
+  tbaLines.forEach((ln, i) => ctx.fillText(ln, 12, TOP + base.height + 24 + i * 18));
   ctx.translate(0, TOP);
   const box = (e) => {
     const r = e.getBoundingClientRect();
     return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
   };
-  ctx.fillStyle = "#FBFBFA"; ctx.fillRect(0, 0, base.width, base.height);
-  // grid lines under the blocks (mirror on-screen .ttx): solid hour rules,
-  // dashed/fainter half-hour rules, solid day separators
-  ctx.strokeStyle = "#ECEBE7"; ctx.lineWidth = 1;
+  ctx.fillStyle = PNG_THEME.paper; ctx.fillRect(0, 0, base.width, base.height);
+  // grid lines under the blocks (always clean Light PNG theme regardless of screen theme)
+  ctx.strokeStyle = PNG_THEME.grid; ctx.lineWidth = 1;
   root.querySelectorAll(".ttx-line:not(.half)").forEach((e) => {
     const b = box(e), y = Math.round(b.y);
     ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y); ctx.stroke();
   });
-  ctx.save(); ctx.strokeStyle = "#F2F1EF"; ctx.setLineDash([3, 3]);
+  ctx.save(); ctx.strokeStyle = PNG_THEME.halfGrid; ctx.setLineDash([3, 3]);
   root.querySelectorAll(".ttx-line.half").forEach((e) => {
     const b = box(e), y = Math.round(b.y);
     ctx.beginPath(); ctx.moveTo(b.x, y); ctx.lineTo(b.x + b.w, y); ctx.stroke();
@@ -3311,37 +3349,54 @@ function exportTTPng() {
     const b = box(e), x = Math.round(b.x);
     ctx.beginPath(); ctx.moveTo(x, b.y); ctx.lineTo(x, b.y + b.h); ctx.stroke();
   });
-  ctx.font = "700 11px 'Noto Sans KR', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#1A1A19";
+  ctx.font = "700 12px 'Noto Sans KR', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = PNG_THEME.ink;
   root.querySelectorAll(".ttx-hd").forEach((e) => {
     const b = box(e); ctx.fillText(e.textContent, b.x + b.w / 2, b.y + b.h / 2);
   });
-  ctx.font = "10px 'Noto Sans KR', sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = "#A2A29C";
+  ctx.font = "500 11px 'Noto Sans KR', sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = PNG_THEME.faint;
   root.querySelectorAll(".ttx-hour").forEach((e) => {
     const b = box(e); ctx.fillText(e.textContent, b.x + b.w, b.y + 3);
   });
   root.querySelectorAll(".ttx-block").forEach((e) => {
     if (e.classList.contains("preview")) return;   // skip the hover ghost
     const b = box(e);
-    ctx.fillStyle = getComputedStyle(e).backgroundColor;
+    const ci = Number(e.dataset.courseIndex) % PNG_THEME.course.length || 0;
+    const isRemoved = e.classList.contains("removed");
+    ctx.fillStyle = isRemoved ? PNG_THEME.removedBg : PNG_THEME.courseBg[ci];
     roundRect(ctx, b.x, b.y, b.w, b.h, 4); ctx.fill();
+    if (!isRemoved) {
+      ctx.fillStyle = PNG_THEME.course[ci];
+      ctx.fillRect(b.x, b.y + 3, 3, Math.max(0, b.h - 6));
+    }
     if (e.classList.contains("conflict")) {
-      ctx.strokeStyle = "#C8485A"; ctx.lineWidth = 2;
+      ctx.strokeStyle = PNG_THEME.conflict; ctx.lineWidth = 2;
       roundRect(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 3); ctx.stroke();
+    } else if (e.classList.contains("changed")) {
+      ctx.save(); ctx.strokeStyle = PNG_THEME.warning; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      roundRect(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 3); ctx.stroke(); ctx.restore();
     }
-    ctx.fillStyle = getComputedStyle(e).color; ctx.textAlign = "left";
-    const padX = 6, innerW = b.w - padX * 2, bottom = b.y + b.h - 2;
-    let ty = b.y + 11;
-    ctx.font = "600 10px 'Noto Sans KR', sans-serif";
-    for (const ln of _wrapText(ctx, e.querySelector(".b-name").textContent, innerW)) {
+    ctx.fillStyle = isRemoved ? PNG_THEME.muted : PNG_THEME.ink; ctx.textAlign = "left";
+    const padX = 7, innerW = b.w - padX * 2, bottom = b.y + b.h - 2;
+    let ty = b.y + 12;
+    ctx.font = "700 11px 'Noto Sans KR', sans-serif";
+    const rawName = (e.querySelector(".b-name")?.textContent || "") + (isRemoved ? " (폐강)" : "");
+    for (const ln of _wrapText(ctx, rawName, innerW)) {
       if (ty > bottom) break;                 // ran out of vertical room in the block
-      ctx.fillText(ln, b.x + padX, ty); ty += 11;
+      ctx.fillText(ln, b.x + padX, ty);
+      if (isRemoved) {
+        const w = Math.min(innerW, ctx.measureText(ln).width);
+        ctx.strokeStyle = PNG_THEME.muted; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(b.x + padX, ty); ctx.lineTo(b.x + padX + w, ty); ctx.stroke();
+      }
+      ty += 12;
     }
-    ctx.font = "9px 'Noto Sans KR', sans-serif";
+    ctx.font = "500 10px 'Noto Sans KR', sans-serif";
+    ctx.fillStyle = isRemoved ? PNG_THEME.muted : PNG_THEME.meta;
     ty += 2;                                   // small gap before the meta lines
     outer: for (const s of e.querySelectorAll("small")) {
       for (const ln of _wrapText(ctx, s.textContent, innerW)) {
         if (ty > bottom) break outer;
-        ctx.fillText(ln, b.x + padX, ty); ty += 10;
+        ctx.fillText(ln, b.x + padX, ty); ty += 11;
       }
     }
   });
@@ -3541,18 +3596,21 @@ function svgEl(tag, attrs = {}, ...kids) {
   return e;
 }
 const TREND_SERIES = [
-  { k: "a", name: "신청", color: "#8786D8" },
-  { k: "c", name: "장바구니", color: "#C87A37" },
-  { k: "e", name: "수강", color: "#2E9E6B" },
+  { k: "a", name: "신청", color: "var(--trend-applied)", width: 2.25, dash: "", marker: "circle" },
+  { k: "c", name: "장바구니", color: "var(--trend-cart)", width: 2, dash: "7 3", marker: "square" },
+  { k: "e", name: "수강", color: "var(--trend-enrolled)", width: 2.25, dash: "2 3", marker: "diamond" },
 ];
 // Neutral chart colors come from the theme tokens (light/dark), read at draw time.
-let TREND_FAINT = "#A2A29C", TREND_GRID = "#ECEBE7", TREND_LINE = "#DCDBD7";
+let TREND_FAINT = "#606B82", TREND_LABEL = "#505B72", TREND_GRID = "#E0E4ED",
+  TREND_LINE = "#606B82", TREND_GAP = "#EEF0F6";
 function _trendThemeColors() {
   const css = getComputedStyle(document.documentElement);
   const v = (name, dflt) => css.getPropertyValue(name).trim() || dflt;
-  TREND_FAINT = v("--cp-faint", TREND_FAINT);
-  TREND_GRID = v("--cp-gridLine", TREND_GRID);
-  TREND_LINE = v("--cp-line", TREND_LINE);
+  TREND_FAINT = v("--trend-quota", TREND_FAINT);
+  TREND_LABEL = v("--trend-label", TREND_LABEL);
+  TREND_GRID = v("--trend-grid", TREND_GRID);
+  TREND_LINE = v("--trend-guide", TREND_LINE);
+  TREND_GAP = v("--trend-gap", TREND_GAP);
 }
 let _trend = { key: null, data: null, t: [], classes: [], byKey: new Map() };
 let _trendInited = false;
@@ -3845,7 +3903,9 @@ async function _wireTrendCourseButtons(key) {
   if (!row || _trend.key !== key) return;
   det.onclick = () => openDetail(row);
   const added = timetable.some((x) => classKey(x) === classKey(row));
-  add.textContent = added ? "담김 ✓" : (semKey(row) !== meta.cur ? `${semLabel(semKey(row))} 시간표에 담기` : "담기");
+  if (added) add.replaceChildren(document.createTextNode("담김"), icon("check", "is-sm"));
+  else add.textContent = semKey(row) !== meta.cur ? `${semLabel(semKey(row))} 시간표에 담기` : "담기";
+  add.classList.toggle("icon-label", added);
   add.disabled = added;
   add.onclick = () => { addToTT(row); _wireTrendCourseButtons(key); };
   det.classList.remove("hidden"); add.classList.remove("hidden");
@@ -3930,8 +3990,15 @@ function _trendTicks(t0, t1, tz) {
   return ticks;
 }
 
-function _trendPath(svg, arr, X, Y, color, t, dashed) {
+function _trendMarker(shape, cx, cy, color) {
+  if (shape === "square") return svgEl("rect", { x: cx - 2.75, y: cy - 2.75, width: 5.5, height: 5.5, fill: color });
+  if (shape === "diamond") return svgEl("polygon", {
+    points: `${cx},${cy - 3.5} ${cx + 3.5},${cy} ${cx},${cy + 3.5} ${cx - 3.5},${cy}`, fill: color });
+  return svgEl("circle", { cx, cy, r: 3, fill: color });
+}
+function _trendPath(svg, arr, X, Y, color, t, opts = {}) {
   if (!arr) return;
+  const { dashed = false, dash = dashed ? "10 4 2 4" : "", width = dashed ? 1.5 : 2.25, marker = "circle" } = opts;
   const n = t.length;
   let d = "", started = false;
   for (let i = 0; i < n; i++) {
@@ -3941,10 +4008,10 @@ function _trendPath(svg, arr, X, Y, color, t, dashed) {
     started = true;
   }
   if (d) svg.append(svgEl("path", { d: d.trim(), fill: "none", stroke: color,
-    "stroke-width": dashed ? 1.5 : 2, "stroke-dasharray": dashed ? "4 4" : "",
-    "stroke-linejoin": "round", "stroke-linecap": "round", opacity: dashed ? 0.7 : 1 }));
+    "stroke-width": width, "stroke-dasharray": dash,
+    "stroke-linejoin": "round", "stroke-linecap": "round" }));
   if (!dashed && n <= 150) for (let i = 0; i < n; i++) if (arr[i] != null)
-    svg.append(svgEl("circle", { cx: X(i), cy: Y(arr[i]), r: 2.5, fill: color }));
+    svg.append(_trendMarker(marker, X(i), Y(arr[i]), color));
 }
 // index of the pass nearest to time `x` (t is sorted ascending)
 function _nearestPass(t, x) {
@@ -3983,23 +4050,24 @@ function drawTrendChart() {
   for (let g = 0; g <= 4; g++) {
     const val = niceMax * g / 4, y = Y(val);
     svg.append(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: TREND_GRID, "stroke-width": 1 }));
-    svg.append(svgEl("text", { x: padL - 6, y: y + 3, "text-anchor": "end", "font-size": 10, fill: TREND_FAINT }, String(Math.round(val))));
+    svg.append(svgEl("text", { x: padL - 6, y: y + 3, "text-anchor": "end", "font-size": 11, fill: TREND_LABEL }, String(Math.round(val))));
   }
   for (const tick of (span > 0 ? _trendTicks(t0, t[n - 1], tz) : [{ t: t0, label: fmtTs(t0, tz) }]))
-    svg.append(svgEl("text", { x: XT(tick.t), y: H - 10, "text-anchor": "middle", "font-size": 10, fill: TREND_FAINT }, tick.label));
+    svg.append(svgEl("text", { x: XT(tick.t), y: H - 10, "text-anchor": "middle", "font-size": 11, fill: TREND_LABEL }, tick.label));
   // spans with no collection (between windows, a stopped collector): shaded + labelled
   for (let i = 1; i < n; i++) {
     if (t[i] - t[i - 1] <= TREND_GAP_SEC) continue;
     const x1 = XT(t[i - 1]), x2 = XT(t[i]);
     svg.append(svgEl("rect", { class: "trend-gap", x: x1, y: padT, width: Math.max(0, x2 - x1), height: plotH,
-      fill: TREND_GRID, opacity: 0.55 }));
+      fill: TREND_GAP }));
     if (x2 - x1 >= 48) svg.append(svgEl("text", { x: (x1 + x2) / 2, y: padT + 14, "text-anchor": "middle",
-      "font-size": 10, fill: TREND_FAINT }, "수집 없음"));
+      "font-size": 11, fill: TREND_LABEL }, "수집 없음"));
   }
-  _trendPath(svg, s.q, X, Y, TREND_FAINT, t, true);                 // quota reference
-  for (const def of visible) _trendPath(svg, s[def.k], X, Y, def.color, t, false);
+  _trendPath(svg, s.q, X, Y, TREND_FAINT, t, { dashed: true, dash: "10 4 2 4", width: 1.5 });   // quota reference
+  for (const def of visible) _trendPath(svg, s[def.k], X, Y, def.color, t,
+    { dash: def.dash, width: def.width, marker: def.marker });
 
-  const guide = svgEl("line", { x1: 0, y1: padT, x2: 0, y2: padT + plotH, stroke: TREND_LINE, "stroke-width": 1, visibility: "hidden" });
+  const guide = svgEl("line", { x1: 0, y1: padT, x2: 0, y2: padT + plotH, stroke: TREND_LINE, "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
   svg.append(guide);
   // touch-action pan-y: a vertical swipe still scrolls the page, a horizontal
   // drag scrubs the chart, and a tap shows that pass
@@ -4281,13 +4349,15 @@ async function renderTrendFeed(e) {
 
 function renderTrendLegend(s, visible) {
   const lg = $("#trendLegend"); lg.replaceChildren();
-  const add = (color, name) => {
-    const node = el("span", { className: "lg" }, el("span", { className: "dot" }), name);
-    node.querySelector(".dot").style.background = color;
-    lg.append(node);
+  const add = (color, name, dash = "", marker = null, width = 2) => {
+    const sw = svgEl("svg", { class: "dot", viewBox: "0 0 24 12", "aria-hidden": "true", focusable: "false" },
+      svgEl("line", { x1: 1, y1: 6, x2: 23, y2: 6, stroke: color, "stroke-width": width,
+        "stroke-dasharray": dash, "stroke-linecap": "round" }),
+      ...(marker ? [_trendMarker(marker, 12, 6, color)] : []));
+    lg.append(el("span", { className: "lg" }, sw, name));
   };
-  (visible || TREND_SERIES).forEach((d) => add(d.color, d.name));
-  if (s.q && s.q.some((v) => v != null)) add(TREND_FAINT, "정원");
+  (visible || TREND_SERIES).forEach((d) => add(d.color, d.name, d.dash, d.marker, d.width));
+  if (s.q && s.q.some((v) => v != null)) add(TREND_FAINT, "정원", "6 3 2 3", null, 1.5);
 }
 
 // ---------- 졸업요건 (graduation audit) ----------
@@ -4507,22 +4577,26 @@ function _renderGradList(idx, majors, okByIdx) {
       ...years.map((y) => el("option", { value: y }, `${y}학번`)));
     ySel.value = String(e.year);
     const met = okByIdx[i];
-    const mark = el("span", { className: "gm-mark " + (met === true ? "ok" : met === false ? "no" : "") },
-      met === true ? "✓" : met === false ? "✗" : "·");
+    const markState = met === true ? "ok" : met === false ? "no" : "";
+    const markIcon = met === true ? "circleCheck" : met === false ? "circleX" : "circleMinus";
+    const markLabel = met === true ? "충족" : met === false ? "미충족" : "미판정";
+    const mark = el("span", { className: "gm-mark " + markState, role: "img", "aria-label": markLabel },
+      icon(markIcon, "is-sm"));
     const label = e.type === "union"
       ? (e.major.endsWith("연합전공") ? "연합전공" : "연계전공")    // 슬롯 칩은 실제 분류 표기
       : (GRAD_TYPE_LABEL[e.type] || e.type);
     const head = [mark, el("span", { className: "gm-type gm-" + e.type }, label)];
     if (e.type !== "main")
-      head.push(el("button", { type: "button", className: "gm-del", title: "제외",
-        onclick: () => { _gradState.list.splice(i, 1); save(); } }, "×"));
+      head.push(el("button", { type: "button", className: "gm-del", title: "제외", "aria-label": `${e.major || label} 제외`,
+        onclick: () => { _gradState.list.splice(i, 1); save(); } }, icon("close", "is-sm")));
     return el("div", { className: "gm-row" }, el("span", { className: "gm-head" }, ...head), mSel, ySel);
   });
   const addBtn = (type, label, pool) => el("button", { type: "button", className: "gm-add",
-    onclick: () => { _gradState.list.push({ type, major: pool[0], year: _gradYears(idx, pool[0])[0] }); save(); } }, label);
+    onclick: () => { _gradState.list.push({ type, major: pool[0], year: _gradYears(idx, pool[0])[0] }); save(); } },
+    icon("plus", "is-sm"), label);
   box.replaceChildren(...rows, el("div", { className: "gm-adds" },
-    addBtn("double", "+ 복수전공", dept), addBtn("minor", "+ 부전공", dept),
-    inter.length ? addBtn("union", "+ 연합·연계전공", inter) : document.createTextNode("")));
+    addBtn("double", "복수전공", dept), addBtn("minor", "부전공", dept),
+    inter.length ? addBtn("union", "연합·연계전공", inter) : document.createTextNode("")));
   _gradFitRows();
   if (!_gradFitObs && window.ResizeObserver) {      // one observer; re-fit only when the width changes
     let lastW = box.clientWidth;
@@ -4574,15 +4648,15 @@ function _renderGradSheets() {
     return el("div", { className: "gsheet-row" },
       el("span", { className: "gs-sem" }, semLabel(sem)),
       pick,
-      el("button", { type: "button", className: "gs-del", title: "목록에서 제외",
-        onclick: () => _gradDropPick(sem) }, "×"));
+      el("button", { type: "button", className: "gs-del", title: "목록에서 제외", "aria-label": `${semLabel(sem)} 목록에서 제외`,
+        onclick: () => _gradDropPick(sem) }, icon("close", "is-sm")));
   });
 
   const addable = semsWithSheets(true);
   if (addable.length)
-    rows.push(el("select", { className: "gsheet-add",
+    rows.push(el("select", { className: "gsheet-add", "aria-label": "학기 추가",
       onchange: (e) => { const s = e.target.value; if (s) _gradSetPick(s, meta.ids.find((id) => meta.sems[id] === s)); } },
-      el("option", { value: "" }, "+ 학기 추가"),
+      el("option", { value: "" }, "학기 추가"),
       ...addable.map((s) => el("option", { value: s }, semLabel(s)))));
   else if (!semsWithSheets(false).length)
     rows.push(el("div", { className: "grad-note" }, "시간표를 먼저 만드세요"));
@@ -4604,7 +4678,8 @@ function gradNotesBlock(notes) {
   }
   const out = [];
   if (assumed) out.push(el("div", { className: "grad-note grad-assumed" },
-    "⚠ 이 학과의 일부 요건은 학과 공지에서 확인하지 못해 단과대 공통 기준으로 추정했습니다. 학과에 확인하세요."));
+    icon("warning", "is-sm"),
+    el("span", {}, "이 학과의 일부 요건은 학과 공지에서 확인하지 못해 단과대 공통 기준으로 추정했습니다. 학과에 확인하세요.")));
   shown.forEach((n) => out.push(el("div", { className: "grad-note" }, "· " + n)));
   if (folded.length) out.push(el("details", { className: "grad-dev" },
     el("summary", {}, `데이터 작성 메모 ${folded.length}개`),
@@ -4886,7 +4961,8 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
 
   // 2) 전공
   const chkItem = (label, done, code, pending = false) => el("div", { className: "chk" + (done ? " done" : " miss") },
-    el("span", { className: "chk-i" }, done ? "✓" : "○"),
+    el("span", { className: "chk-i", role: "img", "aria-label": done ? "충족" : "미이수" },
+      icon(done ? "circleCheck" : "circle", "is-sm")),
     !done && code
       ? el("a", { href: "#", className: "chk-find", title: "시간표에서 이 과목 찾기",
           onclick: (e) => { e.preventDefault(); findCourseInTimetable(code); } }, `${label} `)
@@ -4933,13 +5009,14 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     const sc = el("div", { className: "grad-chklist" });
     sc.append(el("div", { className: "grad-note grp" },
       `${selReq.label || "전공선택필수"} — 아래 ${selReq.slots.length}과목 중 ${selReqSlots}과목 이상`
-      + (selReq.min_credits ? ` (${selReq.min_credits}학점↑, 전공선택 학점에 포함)` : " (전공선택 학점에 포함)")));
+      + (selReq.min_credits ? ` (${selReq.min_credits}학점 이상, 전공선택 학점에 포함)` : " (전공선택 학점에 포함)")));
     selReqItems.forEach((it) => sc.append(chkItem(it.label, it.done, it.code)));
     major.append(sc);
   }
   if (suriIllegal)
-    major.append(el("div", { className: "grad-flag warn" },
-      el("span", {}, `⚠ ${track.name}은 수리통계(${suri.combined.code}) 이수 불가 — 수리통계 1·2로 이수해야 하며 전공학점에서 제외됨`)));
+    major.append(el("div", { className: "grad-flag warn is-blocking" },
+      icon("warning", "is-sm"),
+      el("span", {}, `${track.name}은 수리통계(${suri.combined.code}) 이수 불가 — 수리통계 1·2로 이수해야 하며 전공학점에서 제외됨`)));
   if (track.select_min > 0) major.append(_gradBar("전공선택 (과목 수)", majorSelRows.length, track.select_min, "과목"));
   if (selectMinCredits > 0) major.append(_gradBar("전공선택 (학점)", selectCredits, selectMinCredits, "학점"));
   if (recogCr) major.append(el("div", { className: "grad-note" }, `전공선택인정: ${recogCr}학점 반영`));
@@ -4983,8 +5060,10 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       const nm = b.pick_min_areas ? `${b.name} · ${bucketAreas[b.key].size}/${b.pick_min_areas}영역` : b.name;
       gen.append(_gradBar(nm, bucketCr[b.key], b.min, "학점"));
       (b.area_min || []).forEach((am) => {
-        if (am.ref) gen.append(el("div", { className: "grad-note" }, `└ ${am.label || "참고 하위영역"}: ${areaMinCr(b, am)}/${am.min}학점 (참고·비강제)`));
-        else gen.append(_gradBar(`└ ${am.label || "필수 하위영역"}`, areaMinCr(b, am), am.min, "학점"));
+        const sub = el("div", { className: "grad-subarea" });
+        if (am.ref) sub.append(el("div", { className: "grad-note" }, `${am.label || "참고 하위영역"}: ${areaMinCr(b, am)}/${am.min}학점 (참고·비강제)`));
+        else sub.append(_gradBar(`${am.label || "필수 하위영역"}`, areaMinCr(b, am), am.min, "학점"));
+        gen.append(sub);
       });
       // 글쓰기와 말하기 / 사고와 표현 세부 과목 체크리스트
       if ((b.key === "writing" || b.key === "writingB") && ruleset.writing_req?.items?.length) {
@@ -5031,8 +5110,9 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
           }
           fbox.append(chkItem(engLabel, engDone, engDone ? "" : engHintCode));
           if (basicTaken.length) {
-            fbox.append(el("div", { className: "grad-note" },
-              "⚠ 기초영어는 필수 영어(대학영어 1·2/고급영어) 대체 불가 — 상위 단계 추가 이수 필요"));
+            fbox.append(el("div", { className: "grad-flag warn" },
+              icon("warning", "is-sm"),
+              el("span", {}, "기초영어는 필수 영어(대학영어 1·2/고급영어) 대체 불가 — 상위 단계 추가 이수 필요")));
           }
         }
         if (freq.second_lang_min) {
@@ -5059,7 +5139,8 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       const need = req.min_courses || 1;
       const met = matched.length >= need;
       gen.append(el("div", { className: "grad-flag adv" + (met ? " ok" : "") },
-        el("span", {}, `${met ? "✓" : "○"} ${req.label} (${matched.length}/${need}과목) · 참고·비강제`)));
+        icon(met ? "circleCheck" : "circle", "is-sm"),
+        el("span", {}, `${req.label} (${matched.length}/${need}과목) · 참고·비강제`)));
       if (req.note) gen.append(el("div", { className: "grad-note" }, "· " + req.note));
       if (matched.length) {
         const fold = el("details", { className: "grad-fold" });
@@ -5116,7 +5197,9 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   if (track.general) {
     (spec.dept_required_general || []).forEach((g) => {
       const ok = deptGenMet(g);
-      extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") }, el("span", {}, (ok ? "✓ " : "○ ") + `${g.name} 필수`)));
+      extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") },
+        icon(ok ? "circleCheck" : "circle", "is-sm"),
+        el("span", {}, `${g.name} 필수`)));
     });
     const engMin = track.english_min_courses ?? spec.english_min_courses ?? 1;
     const engFound = rows.filter((r) => r.lang === "영어").length;
@@ -5125,7 +5208,8 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     engMet = engFound >= engMin || engManual;
     if (engFound >= engMin) {
       extra.append(el("div", { className: "grad-flag ok" },
-        el("span", {}, `✓ 영어진행강좌 ${engMin}과목 이상 이수 (시간표의 영어강의 ${engFound}과목)`)));
+        icon("circleCheck", "is-sm"),
+        el("span", {}, `영어진행강좌 ${engMin}과목 이상 이수 (시간표의 영어강의 ${engFound}과목)`)));
     } else {
       const engOk = engManual;
       const seen = `시간표의 영어강의 ${engFound}과목` +
@@ -5155,8 +5239,9 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
 
   const node = el("section", { className: "grad-block" },
     el("h2", { className: "grad-block-h" },
-      el("span", { className: "gbh-mark " + (ok ? "ok" : "no") }, ok ? "✓" : "✗"),
-      ` ${GRAD_TYPE_LABEL[entry.type] || ""} · ${spec.major} ${entry.year}학번 · ${track.name}`),
+      el("span", { className: "gbh-mark " + (ok ? "ok" : "no"), role: "img", "aria-label": ok ? "충족" : "미충족" },
+        icon(ok ? "circleCheck" : "circleX")),
+      `${GRAD_TYPE_LABEL[entry.type] || ""} · ${spec.major} ${entry.year}학번 · ${track.name}`),
     ...sections);
   return { node, ok };
 }
@@ -5225,10 +5310,11 @@ async function watchWishlist() {
 }
 function watchButton(c, className) {
   const id = watchId(c.year, c.term, c.key);
-  const b = el("button", { type: "button", className: className + " watch-btn" });
+  const b = el("button", { type: "button", className: className + " watch-btn icon-label" });
   const paint = () => {
     const on = !!_watch.items[id];
-    b.textContent = on ? "🔕 여석 알림 끄기" : "🔔 여석 알림";
+    b.replaceChildren(icon(on ? "bellOff" : "bell", "is-sm"),
+      document.createTextNode(on ? "여석 알림 끄기" : "여석 알림"));
     b.setAttribute("aria-pressed", String(on));
     b.title = on ? "이 강좌의 여석 알림을 끕니다" : "여석이 생기면 알려 드립니다 (이 사이트가 열려 있는 동안)";
   };
@@ -5489,9 +5575,9 @@ async function copyLink(url, btn) {
   try { await navigator.clipboard.writeText(url); ok = true; } catch { /* insecure context */ }
   if (!ok) { window.prompt("아래 링크를 복사하세요", url); return; }
   if (!btn) return;
-  const text = btn.textContent;
-  btn.textContent = "복사됨 ✓";
-  setTimeout(() => { btn.textContent = text; }, 1500);
+  const orig = [...btn.childNodes];
+  btn.replaceChildren(icon("check", "is-sm"), document.createTextNode("복사됨"));
+  setTimeout(() => { btn.replaceChildren(...orig); }, 1500);
 }
 async function applySearchLink(query) {
   await _filtersReady;
@@ -6135,11 +6221,11 @@ function _openExploreDetail() {
 function _exDetailEmpty(box, msg) {
   box.replaceChildren(el("div", { className: "ex-empty" },
     el("p", {}, msg),
-    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색으로")));
+    el("a", { className: "ex-back icon-label", href: "#explore" }, icon("arrowLeft", "is-sm"), "강의탐색으로")));
 }
 function _exDetailHead(title, sub) {
   return el("div", { className: "ex-detail-head" },
-    el("a", { className: "ex-back", href: "#explore" }, "← 강의탐색"),
+    el("a", { className: "ex-back icon-label", href: "#explore" }, icon("arrowLeft", "is-sm"), "강의탐색"),
     el("h2", { className: "ex-title" }, title),
     el("div", { className: "ex-sub" }, sub));
 }
@@ -6339,10 +6425,11 @@ function renderCodeDetail(sbjt_cd) {
       const added = inTT.has(classKey(ref));
       row.append(el("button", { type: "button", className: "radd ex-add" + (added ? " added" : ""),
         disabled: added, title: added ? "이미 추가됨" : "시간표에 추가",
+        "aria-label": added ? "이미 추가됨" : "시간표에 추가",
         onclick: async () => {
           const [full] = await lookupLocal([[y, t, sbjt_cd, ref.lt_no]]);
           if (full) { addToTT(full); renderCodeDetail(sbjt_cd); }
-        } }, added ? "✓" : "담기"));
+        } }, added ? icon("check", "is-sm") : "담기"));
     }
     table.append(row);
   }
