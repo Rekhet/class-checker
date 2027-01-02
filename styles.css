@@ -85,9 +85,8 @@
 :root[data-theme="dark"] { color-scheme: dark; }
 
 * { box-sizing: border-box; }
-/* One rule for the class the scripts toggle; some elements (share buttons,
-   the trend window nav) had no per-component .hidden rule and stayed visible. */
-.hidden { display: none !important; }
+/* One rule for hidden elements; author display rules (e.g. .icon-label) must never override [hidden]. */
+.hidden, [hidden] { display: none !important; }
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: var(--cp-line); border-radius: 6px;
   border: 3px solid transparent; background-clip: content-box; }
@@ -575,18 +574,17 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .trend-legend .dot { display: inline-block; width: 24px; height: 12px; flex: none; }
 
 /* ===== responsive ===== */
-@media (min-width: 1041px) {
-  /* Fixed-height two-column desktop workspace: neither search nor timetable jumps in height */
-  .tt-wrap { padding: 16px var(--gutter) 20px; }
-  .tt-cols {
-    --workspace-h: clamp(580px, calc(100dvh - var(--bar-height) - 36px), 940px);
-    align-items: stretch;
-  }
+@media (min-width: 1041px) and (min-height: 620px) {
+  /* Exact 100dvh two-column desktop workspace: zero outer page scroll, matched panel heights */
+  #app:has(.page[data-page="timetable"].active) { height: 100dvh; min-height: 100dvh; max-height: 100dvh; overflow: hidden; }
+  .page[data-page="timetable"].active { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .tt-wrap { flex: 1; min-height: 0; width: 100%; padding: 12px var(--gutter); display: flex; flex-direction: column; }
+  .tt-cols { flex: 1; min-height: 0; align-items: stretch; }
   .panel.search, .panel.timetable {
-    height: var(--workspace-h); max-height: var(--workspace-h);
+    height: 100%; max-height: 100%;
     display: flex; flex-direction: column; overflow: hidden;
   }
-  .panel.search { position: sticky; top: calc(var(--bar-height) + 16px); }
+  .panel.search { position: static; }
   #searchForm, .result-bar { flex: none; }
   #searchForm:has(.adv.open) {
     max-height: 66%; overflow-y: auto; overscroll-behavior: contain; align-content: start;
@@ -606,6 +604,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
     flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
     padding-bottom: var(--inset);
   }
+  #app:has(.page[data-page="timetable"].active) .site-footer { padding: 10px var(--gutter); flex: none; }
 }
 @media (max-width: 1140px) {
   .topbar { gap: 6px; }
