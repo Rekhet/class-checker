@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap");
-
 /* Graphite & Teal design tokens (Codex Option C WCAG AA palette). An explicit preference overrides system scheme. */
 :root {
   color-scheme: light dark;

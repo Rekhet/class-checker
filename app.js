@@ -132,15 +132,24 @@ function _rafCoalesce(fn) {
   schedule.flush = () => { if (id) { cancelAnimationFrame(id); run(); } };
   return schedule;
 }
-function _loadScript(src, isReady, errMsg, { async: isAsync = false, defer = false } = {}) {
+function _loadScript(src, isReady, errMsg, {
+  async: isAsync = false, defer = false, integrity = "", crossOrigin = "", referrerPolicy = "",
+} = {}) {
   return new Promise((res, rej) => {
     if (isReady()) return res(isReady());
     const s = document.createElement("script");
     s.src = src;
     if (isAsync) s.async = true;
     if (defer) s.defer = true;
-    s.onload = () => res(isReady());
-    s.onerror = () => rej(new Error(errMsg));
+    if (integrity) s.integrity = integrity;
+    if (crossOrigin) s.crossOrigin = crossOrigin;
+    if (referrerPolicy) s.referrerPolicy = referrerPolicy;
+    s.onload = () => {
+      const ready = isReady();
+      if (ready) res(ready);
+      else { s.remove(); rej(new Error(errMsg)); }
+    };
+    s.onerror = () => { s.remove(); rej(new Error(errMsg)); };
     document.head.appendChild(s);
   });
 }
@@ -954,21 +963,27 @@ function exportRow(c) {
     (q != null && ret != null) ? q - ret : "", c.applied ?? "",
     c.grading || "", c.grading_switch || "", fmtSlotsExport(c.slots)];
 }
+function _sanitizeSpreadsheetCell(v) {
+  if (typeof v !== "string") return v;
+  return (/^[\t\r ]*[=+\-@]|^[\t\r]/.test(v)) ? "'" + v : v;
+}
 function rowsToCsv(classes) {
   const esc = (v) => {
-    v = String(v ?? "");
-    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+    v = String(_sanitizeSpreadsheetCell(v) ?? "");
     return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
   return [EXPORT_HEADERS.join(","), ...classes.map((c) => exportRow(c).map(esc).join(","))].join("\r\n");
 }
+const SHEETJS_URL = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+const SHEETJS_SRI = "sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT";
 let _xlsxLib;
 function loadSheetJS() {
   if (!_xlsxLib) {
     _xlsxLib = _loadScript(
-      "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
+      SHEETJS_URL,
       () => window.XLSX,
       "XLSX 라이브러리 로드 실패 (네트워크 확인)",
+      { integrity: SHEETJS_SRI, crossOrigin: "anonymous", referrerPolicy: "no-referrer" },
     ).catch((e) => { _xlsxLib = null; throw e; });
   }
   return _xlsxLib;
@@ -977,7 +992,8 @@ async function rowsToXlsx(classes) {
   let XLSX;
   try { XLSX = await loadSheetJS(); }
   catch (e) { notify(`${e.message} — CSV로 내보내세요.`); return; }
-  const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...classes.map(exportRow)]);
+  const rows = classes.map((c) => exportRow(c).map(_sanitizeSpreadsheetCell));
+  const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...rows]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "classes");
   const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
@@ -2860,9 +2876,13 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
   const packedByDay = [];
   const conflictKeys = new Set();
   for (let d = 0; d < dayN; d++) {
-    const packed = packDay(meetings.filter((x) => x.day === d));
+    const dayMeetings = meetings.filter((x) => x.day === d);
+    const packed = packDay(dayMeetings);
     packedByDay.push(packed);
-    if (conflicts) for (const m of packed) if (m.lanes > 1) conflictKeys.add(classKey(m.c));
+    if (conflicts) {
+      const activePacked = packDay(dayMeetings.filter((x) => !x.c.removed));
+      for (const m of activePacked) if (m.lanes > 1) conflictKeys.add(classKey(m.c));
+    }
   }
   const hourCount = (endMin - startMin) / 60;
   const blocksByKey = new Map();
@@ -2960,8 +2980,8 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
 function narrowGrid() { return window.matchMedia?.("(max-width: 760px)").matches; }
 function renderTTNow() {
   const grid = $("#ttGrid"); grid.replaceChildren();
-  // credits are stored as plain numbers, so the total is a direct sum (null = 0)
-  const creditSum = timetable.reduce((s, c) => s + (Number(c.credits) || 0), 0);
+  // credits are stored as plain numbers, so the total is a direct sum (null/removed = 0)
+  const creditSum = timetable.reduce((s, c) => s + (c.removed ? 0 : (Number(c.credits) || 0)), 0);
   $("#creditSum").textContent = `총 ${creditSum}학점`;
   $("#clearTT").disabled = !timetable.length;
 
@@ -2996,7 +3016,7 @@ function renderTTNow() {
   const { head, ttx } = paintWeekGrid(meetings, { dayN, startMin, endMin,
     column: (d, col, y) => {
       for (const m of preview.filter((x) => x.day === d)) {
-        const clash = meetings.some((o) => o.day === d && o.a < m.b && m.a < o.b);
+        const clash = meetings.some((o) => !o.c.removed && o.day === d && o.a < m.b && m.a < o.b);
         const pb = el("div", { className: "ttx-block preview" + (clash ? " clash" : ""),
           title: `${hoverPreview.name} (미리보기)` }, clash ? "미리보기 · 겹침" : "미리보기");
         pb.style.top = (y(m.a) + 1) + "px";
@@ -3343,9 +3363,9 @@ async function exportTTPng() {
   if (!ttx) { notify("시간표가 비어 있습니다."); return; }
   const base = root.getBoundingClientRect();   // includes the separate header row
   const scale = 2, TOP = 38;
-  const credits = timetable.reduce((n, c) => n + (Number(c.credits) || 0), 0);
+  const credits = timetable.reduce((n, c) => n + (c.removed ? 0 : (Number(c.credits) || 0)), 0);
   const title = `${meta.names[activeId()] || "시간표"} · ${semLabel(meta.cur)} · 총 ${credits}학점`;
-  const tba = timetable.filter((c) => !(c.slots || []).some((x) => x.start_time));
+  const tba = timetable.filter((c) => !c.removed && !(c.slots || []).some((x) => x.start_time));
   const measure = document.createElement("canvas").getContext("2d");
   measure.font = "500 12px 'Noto Sans KR', sans-serif";
   const tbaLines = tba.length ? _wrapText(measure,
@@ -3539,7 +3559,7 @@ function loadGis() {
       () => !!(window.google && google.accounts && google.accounts.oauth2),
       "GIS 스크립트 로드 실패 (네트워크 확인)",
       { async: true, defer: true },
-    );
+    ).catch((e) => { _gisLoaded = null; throw e; });
   }
   return _gisLoaded;
 }
@@ -4453,6 +4473,7 @@ function _gradTaken(ids) {                   // union of chosen sheets, deduped 
   const seen = new Set(), out = [];
   for (const id of ids)
     for (const c of (id === activeId() ? timetable : _readSheet(id))) {
+      if (c.removed) continue;
       const k = classKey(c); if (!seen.has(k)) { seen.add(k); out.push(c); }
     }
   return out;
@@ -4984,7 +5005,10 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
 
   // 대학원 교과목 전공선택 인정 판정 (학칙 제80조① + 학과별 grad_course_policy)
   const gradAllowedSet = (gp.allowed_codes || []).length ? new Set((gp.allowed_codes || []).map(canon)) : null;
-  const gradExclRe = gp.exclude_name_re ? new RegExp(gp.exclude_name_re) : null;
+  let gradExclRe = null;
+  if (gp.exclude_name_re) {
+    try { gradExclRe = new RegExp(gp.exclude_name_re); } catch { gradExclRe = null; }
+  }
   const gradOwnRows = [];
   const gradExtRows = [];
   const gradIssues = [...gradUnderage];
