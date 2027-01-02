@@ -94,6 +94,7 @@ function _loadScript(src, isReady, errMsg, { async: isAsync = false, defer = fal
   });
 }
 const _jsonCache = new Map();
+const _jsonPending = new Map();
 async function _fetchJson(url, validate, { label = url, fetchOpts, source } = {}) {
   const r = await fetch(url, fetchOpts);
   if (!r.ok) throw new Error(`${label} HTTP ${r.status}`);
@@ -102,15 +103,21 @@ async function _fetchJson(url, validate, { label = url, fetchOpts, source } = {}
 }
 async function _cachedJson(key, url, validate, { label = key, fetchOpts, source, fallback, log = "warn", formatError } = {}) {
   if (_jsonCache.has(key)) return _jsonCache.get(key);
-  let val;
-  try {
-    val = await _fetchJson(url, validate, { label, fetchOpts, source });
-  } catch (e) {
-    console[log](formatError ? formatError(e) : `${source || label} rejected: ${e.message}`);
-    val = typeof fallback === "function" ? fallback() : fallback;
-  }
-  _jsonCache.set(key, val);
-  return val;
+  if (_jsonPending.has(key)) return _jsonPending.get(key);
+  const p = (async () => {
+    try {
+      const val = await _fetchJson(url, validate, { label, fetchOpts, source });
+      _jsonCache.set(key, val);
+      return val;
+    } catch (e) {
+      console[log](formatError ? formatError(e) : `${source || label} rejected: ${e.message}`);
+      return typeof fallback === "function" ? fallback() : fallback;
+    } finally {
+      _jsonPending.delete(key);
+    }
+  })();
+  _jsonPending.set(key, p);
+  return p;
 }
 function shortTermLabel(term, { fallback = true } = {}) {
   const lbl = SEMESTER_LABEL[term] || (fallback ? (term || "") : "");
@@ -634,24 +641,31 @@ function _validateTimeStats(raw, source = "time statistics") {
 // the page needs no backend. The same files are served by the Python server too,
 // so search/vocab work identically with or without it.
 let _dataIndex = null;
+let _dataIndexPending = null;
 const _termData = new Map();   // "year|term" -> [class rows]
+const _termPending = new Map();
 // A failed load is not an empty catalog: nothing is cached, the failure is
 // remembered (_indexFailed / _failedTerms) and the next call retries.
 let _indexFailed = false;
 const _failedTerms = new Set();   // "year|term" whose class file did not load
 async function dataIndex() {
-  if (!_dataIndex) {
+  if (_dataIndex) return _dataIndex;
+  if (_dataIndexPending) return _dataIndexPending;
+  _dataIndexPending = (async () => {
     try {
       _dataIndex = await _fetchJson("data/classes/index.json", _validateClassIndex,
         { label: "class index" });
       _indexFailed = false;
+      return _dataIndex;
     } catch (e) {
       console.error(`class index rejected: ${e.message}`);
       _indexFailed = true;
       return _emptyClassIndex();
+    } finally {
+      _dataIndexPending = null;
     }
-  }
-  return _dataIndex;
+  })();
+  return _dataIndexPending;
 }
 // did any class file the given (year|term) keys need fail to load?
 function catalogUnavailable(semKeys) {
@@ -659,33 +673,38 @@ function catalogUnavailable(semKeys) {
 }
 async function termRows(year, term) {
   const key = `${year}|${term}`;
-  if (!_termData.has(key)) {
-    const meta = (await dataIndex()).terms.find((t) => t.year === year && t.term === term);
-    // Load one term's rows ISOLATED: a missing / 404 / unparseable file yields [] for
-    // THIS term only, never a rejection. Otherwise a single absent term file (e.g. a
-    // year deleted from data/classes/ while still listed in index.json) would reject
-    // the whole multi-term loop in rowsForScope and blank out EVERY year's results.
-    let rows = [];
-    if (meta) {
-      try {
-        rows = await _fetchJson("data/classes/" + meta.file, _validateClassRows,
-          { label: `term ${meta.file}`, source: `term ${meta.file}` });
-        _failedTerms.delete(key);
-      } catch (e) {
-        console.warn(`${e.message} — skipped`);
-        _failedTerms.add(key);
-        return [];                // not cached: the next search retries this term
+  if (_termData.has(key)) return _termData.get(key);
+  if (_termPending.has(key)) return _termPending.get(key);
+  const p = (async () => {
+    try {
+      const meta = (await dataIndex()).terms.find((t) => t.year === year && t.term === term);
+      let rows = [];
+      if (meta) {
+        try {
+          rows = await _fetchJson("data/classes/" + meta.file, _validateClassRows,
+            { label: `term ${meta.file}`, source: `term ${meta.file}` });
+          _failedTerms.delete(key);
+        } catch (e) {
+          console.warn(`${e.message} — skipped`);
+          _failedTerms.add(key);
+          return [];                // not cached: the next search retries this term
+        }
       }
+      _termData.set(key, rows);
+      return rows;
+    } finally {
+      _termPending.delete(key);
     }
-    _termData.set(key, rows);
-  }
-  return _termData.get(key);
+  })();
+  _termPending.set(key, p);
+  return p;
 }
 // does the query narrow results by anything other than year/term?
 function hasOtherFilters(f) {
-  return !!(f.name || f.department || f.day != null || f.period != null
+  return !!(f.name || f.department || f.room || f.credits || f.day != null || f.period != null
     || f.classifications?.length || f.levels?.length || f.grades?.length
-    || f.gradings?.length || f.switchableOnly || f.seatsOnly || f.cancelOnly);
+    || f.gradings?.length || f.switchableOnly || f.seatsOnly || f.cancelOnly
+    || f.englishOnly || f.emptyOnly || f.timedOnly);
 }
 // which term files to load. Year/term scope them; otherwise every matching term
 // is searched so "all years" is complete. Only a TRULY empty query (no filters at
@@ -851,7 +870,11 @@ function exportRow(c) {
     c.grading || "", c.grading_switch || "", fmtSlotsExport(c.slots)];
 }
 function rowsToCsv(classes) {
-  const esc = (v) => { v = String(v ?? ""); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const esc = (v) => {
+    v = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+    return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  };
   return [EXPORT_HEADERS.join(","), ...classes.map((c) => exportRow(c).map(esc).join(","))].join("\r\n");
 }
 let _xlsxLib;
@@ -861,7 +884,7 @@ function loadSheetJS() {
       "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",
       () => window.XLSX,
       "XLSX 라이브러리 로드 실패 (네트워크 확인)",
-    );
+    ).catch((e) => { _xlsxLib = null; throw e; });
   }
   return _xlsxLib;
 }
@@ -1305,18 +1328,23 @@ function currentFilters() {
   };
 }
 
+let _searchSeq = 0;
 async function doSearch(e) {
   if (e) e.preventDefault();
+  const seq = ++_searchSeq;
   if (_indexFailed) {                 // the first load failed: retry it and refill the filters
     await dataIndex();
+    if (seq !== _searchSeq) return;
     if (!_indexFailed) await Promise.all([loadTerms(), loadDepartments(),
       loadClassifications(), loadGrades(), loadGradings()]);
+    if (seq !== _searchSeq) return;
   }
   searchOffset = 0;
   if (!$("#wishPane")?.classList.contains("hidden")) toggleWishPanel(false);   // show the new results
   lastFilters = currentFilters();
   $("#resultCount").textContent = "검색 중…";
   const data = await searchLocal(lastFilters, { limit: PAGE_SIZE, offset: 0 });
+  if (seq !== _searchSeq) return;
   searchTotal = data.total;
   renderResults(data.classes, false);
   updateResultMeta();
@@ -1357,11 +1385,21 @@ function updateScope() {
   info.textContent = m ? `${m.label} · ${(m.count || 0).toLocaleString()}개 강좌` : "";
 }
 
+let _loadingMore = false;
 async function loadMore() {
-  searchOffset += PAGE_SIZE;
-  const data = await searchLocal(lastFilters, { limit: PAGE_SIZE, offset: searchOffset });
-  renderResults(data.classes, true);
-  updateResultMeta();
+  if (_loadingMore) return;
+  _loadingMore = true;
+  const seq = _searchSeq;
+  const nextOffset = searchOffset + PAGE_SIZE;
+  try {
+    const data = await searchLocal(lastFilters, { limit: PAGE_SIZE, offset: nextOffset });
+    if (seq !== _searchSeq) return;
+    searchOffset = nextOffset;
+    renderResults(data.classes, true);
+    updateResultMeta();
+  } finally {
+    _loadingMore = false;
+  }
 }
 
 // 0 results: say so in the list and offer the next step
@@ -1609,7 +1647,7 @@ function saveTT() {
 function duplicateSheet() {
   const src = activeId(); if (src == null) return;
   const name = `${meta.names[src] || "시간표"} 복사`;
-  const copy = timetable.map((c) => ({ ...c }));
+  const copy = timetable.map((c) => ({ ...c, slots: (c.slots || []).map((s) => ({ ...s })) }));
   addSheet();
   const id = activeId(); if (id == null || id === src) return;
   meta.names[id] = name;
@@ -1649,6 +1687,7 @@ function _removeSheets(idSet) {
     liveSheets.delete(id);
     if (meta.seen) delete meta.seen[id];
     delete _sheetChanges[id];
+    delete _undo[id]; delete _redo[id];
     try { localStorage.removeItem(_sheetKey(id)); } catch { /* ignore */ }
   }
   const ai = meta.ids.indexOf(keptActive);  // >=0 when the active sheet survived
@@ -1803,6 +1842,7 @@ function addToTT(c) {
     switched = true;
   }
   if (meta.active < 0) addSheet();          // empty group: create "시간표 1" under the current semester
+  if (meta.active < 0) return;              // MAX_SHEETS prevented sheet creation
   if (timetable.some((x) => classKey(x) === classKey(c))) return;
   if ($("#blockOverlap")?.checked && overlapsBusy(c, timetableBusy())) {
     notify("이미 추가된 강좌와 시간이 겹쳐 추가하지 않았습니다.");
@@ -2053,7 +2093,7 @@ function _seedActiveChanges() {
 async function reconcileAll() {
   const ids = meta.ids.slice();
   const aid = activeId();
-  const lists = ids.map((id) => (id === aid ? timetable : _readSheet(id)));
+  const lists = ids.map((id) => (id === aid ? timetable : (liveSheets.get(id) || _readSheet(id))));
   const keys = [];
   for (const list of [...lists, wishlist])   // wishlist shares the same staleness gap
     for (const c of list) if (!c.manual) keys.push([c.year, c.term, c.sbjt_cd, c.lt_no]);
@@ -2063,11 +2103,21 @@ async function reconcileAll() {
   catch { return; }                       // offline: keep saved copies + existing flags
   // a term file that failed to load must not mark its saved classes as cancelled
   if (catalogUnavailable(keys.map(([y, t]) => `${y}|${t}`))) return;
+  const liveIds = new Set(meta.ids);
+  const curActiveId = activeId();
   const next = {};
-  ids.forEach((id, i) => {
-    const { changed, chg, rm } = _reconcileClasses(lists[i], cur);
+  ids.forEach((id) => {
+    if (!liveIds.has(id)) return;         // sheet was deleted while awaiting lookup
+    const targetList = id === curActiveId ? timetable : (liveSheets.get(id) || _readSheet(id));
+    const { changed, chg, rm } = _reconcileClasses(targetList, cur);
     if (chg.length || rm.length) next[id] = { chg, rm, sig: _changeSig(chg, rm) };
-    if (changed) { if (id === aid) saveTT(); else _writeSheet(id, lists[i]); }
+    if (changed) {
+      if (id === curActiveId) saveTT();
+      else {
+        if (liveSheets.has(id)) liveSheets.set(id, targetList);
+        _writeSheet(id, targetList);
+      }
+    }
   });
   _sheetChanges = next;
   if (_reconcileClasses(wishlist, cur).changed) saveWishlist();  // refreshCardStates re-renders it
@@ -2103,7 +2153,11 @@ function renderChangeNotice() {
   if (others.length) {
     const n = others.reduce((s, id) => s + _sheetChanges[id].chg.length + _sheetChanges[id].rm.length, 0);
     kids.push(el("button", { type: "button", className: "chg-others", title: "변경된 다른 시간표로 이동",
-      onclick: () => switchSheet(meta.ids.indexOf(others[0])) }, `다른 시간표 ${others.length}개에 변경 ${n}건 →`));
+      onclick: () => {
+        const targetId = others[0];
+        if (meta.sems[targetId] && meta.sems[targetId] !== meta.cur) switchSemester(meta.sems[targetId]);
+        switchSheet(meta.ids.indexOf(targetId));
+      } }, `다른 시간표 ${others.length}개에 변경 ${n}건 →`));
   }
   notice.replaceChildren(...kids);
   notice.classList.remove("hidden");
@@ -2231,11 +2285,13 @@ function syllabusBlock(c) {
     if (!state) return "불러오는 중";
     if (state.status === "fail") return "불러오지 못함";
     if (!entry) return "미수집";
-    const files = entry[lang] || [];
-    if (!files.length) return "-";
+    const files = entry[lang];
+    if (!Array.isArray(files) || !files.length) return "-";
     const box = el("span", { className: "v" });
-    for (const [name, no, deta] of files) {
-      if (no == null || no === "" || deta == null || deta === "") continue;   // malformed entry
+    for (const item of files) {
+      if (!Array.isArray(item) || item.length < 3) continue;
+      const [name, no, deta] = item;
+      if (typeof name !== "string" || !name || no == null || no === "" || deta == null || deta === "") continue;   // malformed entry
       box.append(el("a", { href: `${SYLLABUS_DL}?cscLocale=ko_KR&attcFileNo=${encodeURIComponent(no)}`
         + `&attcFileDetaNo=${encodeURIComponent(deta)}` }, name));
     }
@@ -2958,6 +3014,7 @@ function _timetableRecurrences() {
   const until = `${endYmd}T145959Z`;
   const items = [];
   for (const c of timetable) {
+    if (c.removed) continue;
     for (const s of (c.slots || [])) {
       if (s.day_index == null || !s.start_time || !s.end_time) continue;
       const first = firstOnWeekday(start, s.day_index);
@@ -3137,7 +3194,11 @@ async function _initTrend() {
   if ([...sel.options].some((o) => o.value === want)) sel.value = want;
   sel.addEventListener("change", loadTrendTerm);
   const inp = $("#trendClass");
-  inp.addEventListener("input", () => renderTrendResults(inp.value));
+  let _trendPickTimer = null;
+  inp.addEventListener("input", () => {
+    clearTimeout(_trendPickTimer);
+    _trendPickTimer = setTimeout(() => renderTrendResults(inp.value), 120);
+  });
   inp.addEventListener("focus", () => renderTrendResults(inp.value));
   inp.addEventListener("keydown", trendResultsKey);
   $("#trendMetric").addEventListener("change", () => { if (_trend.key) drawTrendChart(); });
@@ -3159,8 +3220,10 @@ async function _initTrend() {
   await loadTrendTerm();
 }
 
+let _trendSeq = 0;
 async function loadTrendTerm() {
   const sel = $("#trendTerm"); if (!sel || !sel.value) return;
+  const seq = ++_trendSeq;
   const [year, term] = sel.value.split("|");
   // a new term drops the old class from the address bar (a deep link re-adds it)
   if (parseHash().route === "trend" && parseHash().param) history.replaceState(null, "", "#trend");
@@ -3169,6 +3232,7 @@ async function loadTrendTerm() {
   $("#trendClass").value = "";
   $("#trendResults").replaceChildren(); $("#trendResults").classList.add("hidden");
   const idx = await dataIndex();
+  if (seq !== _trendSeq) return;
   const meta = idx.terms.find((t) => t.year === year && t.term === term);
   if (!meta || !meta.trend) {
     _trend = { key: null, data: null, t: [], classes: [], byKey: new Map() };
@@ -3188,6 +3252,7 @@ async function loadTrendTerm() {
     data = await _fetchJson("data/trend/" + meta.trend, _validateTrendData,
       { label: "trend", source: `trend ${meta.trend}` });
   } catch (e) {
+    if (seq !== _trendSeq) return;
     console.warn(`trend ${meta.trend} rejected: ${e.message}`);
     _trend = { key: null, data: null, t: [], classes: [], byKey: new Map(), year, term };
     updateTrendWinNav();
@@ -3196,14 +3261,16 @@ async function loadTrendTerm() {
     showTrendMsg("데이터를 불러오지 못했습니다.");
     return;
   }
+  if (seq !== _trendSeq) return;
   const rows = await termRows(year, term);   // names/prof for the picker
+  if (seq !== _trendSeq) return;
   const info = new Map(rows.map((c) =>
     [`${c.sbjt_cd}(${c.lt_no})`, { name: c.name, prof: c.professor || "" }]));
   const classes = Object.keys(data.series).map((key) => {
     const m = info.get(key) || {};
     return { key, name: m.name || key, prof: m.prof || "",
              label: `${m.name || key}${m.prof ? " · " + m.prof : ""}` };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  }).sort((a, b) => _collate(a.name, b.name));
   const archives = meta.trendArchives || 0;   // frozen chunks before the live window
   // each archive's first pass time: lets the feed fetch the chunks a period
   // needs in one go (older exports lack it; the feed then walks back)
@@ -3260,10 +3327,11 @@ function updateTrendWinNav() {
 // the whole collection span: every archive window joined with the live one
 async function showAllTrendWindows() {
   if (!_trend.live || !_trend.archives) return;
+  const seq = _trendSeq;
   $("#trendWinLabel").textContent = "불러오는 중…";
   let data;
-  try { data = await feedData(0); } catch (e) { updateTrendWinNav(); return; }
-  if (!_trend.live || data.t[data.t.length - 1] !== _trend.live.t[_trend.live.t.length - 1]) return;
+  try { data = await feedData(0); } catch (e) { if (seq === _trendSeq) updateTrendWinNav(); return; }
+  if (seq !== _trendSeq || !_trend.live || data.t[data.t.length - 1] !== _trend.live.t[_trend.live.t.length - 1]) return;
   Object.assign(_trend, { all: true, data, t: data.t });
   updateTrendWinNav();
   if (_trend.key && data.series[_trend.key]) drawTrendChart();
@@ -3277,6 +3345,7 @@ async function shiftTrendWindow(delta) {
     if (_trend.key) drawTrendChart();
     return;
   }
+  const seq = _trendSeq;
   const target = _trend.win + delta;
   if (!_trend.data || target < 0 || target > _trend.archives) return;
   let data = _trend.winCache.get(target);
@@ -3289,6 +3358,7 @@ async function shiftTrendWindow(delta) {
     try {
       data = await _fetchJson("data/trend/" + file, _validateTrendData,
         { label: "trend", source: `trend ${file}` });
+      if (seq !== _trendSeq) return;
       _trend.winCache.set(target, data);
       // Bounded: paging back through a whole semester used to keep every
       // window alive at once. The live window (the entry point) is kept.
@@ -3297,11 +3367,13 @@ async function shiftTrendWindow(delta) {
         if (k !== _trend.archives && k !== target) _trend.winCache.delete(k);
       }
     } catch (e) {
+      if (seq !== _trendSeq) return;
       console.warn(`trend window ${file} rejected: ${e.message}`);
       updateTrendWinNav();   // restore the label; stay on the current window
       return;
     }
   }
+  if (seq !== _trendSeq) return;
   _trend.win = target;
   _trend.data = data;
   _trend.t = data.t;
@@ -3330,7 +3402,7 @@ function renderTrendResults(q) {
   if (q) items = items
     .map((c) => ({ c, s: Math.max(nameScore(c.name, q), nameScore(c.label, q)) }))
     .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name))
+    .sort((a, b) => b.s - a.s || _collate(a.c.name, b.c.name))
     .map((x) => x.c);
   ul.replaceChildren();
   _trend._results = items.slice(0, 50);
@@ -3444,8 +3516,13 @@ const _trendFmtCache = new Map();
 function _trendParts(epoch, tz) {
   let f = _trendFmtCache.get(tz);
   if (!f) {
-    f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "numeric",
-      day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    try {
+      f = new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "numeric",
+        day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    } catch {
+      f = new Intl.DateTimeFormat("en-US", { timeZone: TREND_TZ, year: "numeric", month: "numeric",
+        day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+    }
     _trendFmtCache.set(tz, f);
   }
   const p = {};
@@ -3487,7 +3564,7 @@ function _trendPath(svg, arr, X, Y, color, t, dashed) {
   if (d) svg.append(svgEl("path", { d: d.trim(), fill: "none", stroke: color,
     "stroke-width": dashed ? 1.5 : 2, "stroke-dasharray": dashed ? "4 4" : "",
     "stroke-linejoin": "round", "stroke-linecap": "round", opacity: dashed ? 0.7 : 1 }));
-  if (!dashed) for (let i = 0; i < n; i++) if (arr[i] != null)
+  if (!dashed && n <= 150) for (let i = 0; i < n; i++) if (arr[i] != null)
     svg.append(svgEl("circle", { cx: X(i), cy: Y(arr[i]), r: 2.5, fill: color }));
 }
 // index of the pass nearest to time `x` (t is sorted ascending)
@@ -3575,10 +3652,13 @@ function drawTrendChart() {
   setTrendChartVisible(true);
 
   const wrap = $("#trendChartWrap"), tip = $("#trendTip");
+  let lastTipIdx = -1;
   const showTip = (ev) => {
     const r = svg.getBoundingClientRect();
     const px = (ev.clientX - r.left) / r.width * W;
     const i = n <= 1 || span <= 0 ? 0 : _nearestPass(t, t0 + ((px - padL) / plotW) * span);
+    if (i === lastTipIdx && !tip.classList.contains("hidden")) return;
+    lastTipIdx = i;
     const gx = X(i);
     guide.setAttribute("x1", gx); guide.setAttribute("x2", gx); guide.setAttribute("visibility", "visible");
     const rows = visible.map((d) => {
@@ -3601,6 +3681,7 @@ function drawTrendChart() {
   overlay.addEventListener("pointerdown", showTip);
   overlay.addEventListener("pointerleave", (ev) => {
     if (ev.pointerType === "touch") return;      // keep a tapped tooltip on screen
+    lastTipIdx = -1;
     tip.classList.add("hidden"); guide.setAttribute("visibility", "hidden");
   });
 }
@@ -4089,9 +4170,12 @@ function findCourseInTimetable(code) {
   doSearch();
   $("#name")?.scrollIntoView({ block: "center" });
 }
+let _gradSeq = 0;
 async function renderGrad() {
   const host = $("#gradBody"); if (!host) return;
+  const seq = ++_gradSeq;
   const idx = await _loadGradIndex();
+  if (seq !== _gradSeq) return;
   if (!idx.length) {
     host.replaceChildren(el("div", { className: "grad-note" }, "졸업요건 데이터를 불러오지 못했습니다."));
     return;
@@ -4105,6 +4189,7 @@ async function renderGrad() {
     const keys = taken.filter((c) => !c.manual).map((c) => [c.year, c.term, c.sbjt_cd, c.lt_no]);
     if (keys.length) cat = new Map((await lookupLocal(keys)).map((c) => [classKey(c), c]));
   } catch { /* offline: use stored fields */ }
+  if (seq !== _gradSeq) return;
   const rows = taken.map((c) => {
     const m = cat.get(classKey(c)) || {};
     return { name: c.name, sbjt_cd: c.sbjt_cd, credits: Number(m.credits ?? c.credits ?? 0) || 0,
@@ -4115,19 +4200,23 @@ async function renderGrad() {
   });
   const areaCodes = await _loadAreaCodes();
   const codeEquiv = await _loadCodeEquiv();
+  if (seq !== _gradSeq) return;
   const blocks = [], okByIdx = {};
   for (let i = 0; i < _gradState.list.length; i++) {
     const entry = _gradState.list[i];
     const ie = idx.find((x) => x.major === entry.major && String(x.batch) === String(entry.year));
     if (!ie) continue;
     const spec = await _loadGradSpec(ie.file);
+    if (seq !== _gradSeq) return;
     if (!spec) continue;
     const track = _gradTrackOf(spec, entry, _gradState.list);
     const required = await _gradRequired(spec, entry.year);
     const ruleset = await _loadGyo(spec.general);
+    if (seq !== _gradSeq) return;
     const r = _gradAuditBlock(spec, track, rows, required, entry, i, ruleset, areaCodes, codeEquiv);
     okByIdx[i] = r.ok; blocks.push(r.node);
   }
+  if (seq !== _gradSeq) return;
   _renderGradList(idx, majors, okByIdx);
   const noMajor = _gradState.list.some((e) => e.type === "main" && !e.major);
   host.replaceChildren(...(blocks.length ? blocks : [el("div", { className: "grad-note" },
@@ -4421,19 +4510,22 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   // 4) 기타 요건
   const deptGenMet = (g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
   const extra = el("section", { className: "grad-sec" }, el("h3", {}, "기타 요건"));
+  let engMet = true;
   if (track.general) {
     (spec.dept_required_general || []).forEach((g) => {
       const ok = deptGenMet(g);
       extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") }, el("span", {}, (ok ? "✓ " : "○ ") + `${g.name} 필수`)));
     });
-    const engMin = spec.english_min_courses || 1;
+    const engMin = track.english_min_courses ?? spec.english_min_courses ?? 1;
     const engFound = rows.filter((r) => r.lang === "영어").length;
     const engUnknown = rows.filter((r) => r.lang == null).length;
+    const engManual = !!(_gradState.eng || {})[blkIdx];
+    engMet = engFound >= engMin || engManual;
     if (engFound >= engMin) {
       extra.append(el("div", { className: "grad-flag ok" },
         el("span", {}, `✓ 영어진행강좌 ${engMin}과목 이상 이수 (시간표의 영어강의 ${engFound}과목)`)));
     } else {
-      const engOk = !!(_gradState.eng || {})[blkIdx];
+      const engOk = engManual;
       const seen = `시간표의 영어강의 ${engFound}과목` +
         (engUnknown ? ` · 강의언어 정보가 없는 강좌 ${engUnknown}개(2026 1학기 이전)는 직접 확인` : "");
       extra.append(el("label", { className: "grad-flag eng" + (engOk ? " ok" : "") },
@@ -4456,7 +4548,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
           && (!b.pick_min_areas || bucketAreas[b.key].size >= b.pick_min_areas)
           && (b.area_min || []).every((am) => am.ref || areaMinCr(b, am) >= am.min))
       && (spec.dept_required_general || []).every(deptGenMet)
-      && !!(_gradState.eng || {})[blkIdx];
+      && engMet;
   }
 
   const node = el("section", { className: "grad-block" },
@@ -4890,52 +4982,57 @@ function _roomTimeOptions(sel, value) {
   for (let m = 8 * 60; m <= 23 * 60; m += 30)
     sel.append(el("option", { value: String(m), selected: m === value }, hhmm(m)));
 }
+let _roomsWiring = null;
 async function wireRooms() {
   if (_roomsWired) return;
-  _roomsWired = true;
-  const terms = await roomTermOptions();
-  const termSel = $("#roomTerm");
-  for (const t of terms) termSel.append(el("option", { value: t.value }, t.label));
-  const want = meta.cur || defaultSemester();
-  roomsState.term = terms.some((t) => t.value === want) ? want : (terms[0]?.value || "");
-  termSel.value = roomsState.term;
-  const daySel = $("#roomDay");
-  DAYS.slice(0, 6).forEach((d, i) => daySel.append(el("option", { value: String(i) }, d)));
-  const now = new Date();
-  roomsState.day = Math.min((now.getDay() + 6) % 7, 5);
-  daySel.value = String(roomsState.day);
-  _roomTimeOptions($("#roomFrom"), roomsState.a);
-  _roomTimeOptions($("#roomTo"), roomsState.b);
-  const rerun = () => { renderRoomsFinder(); };
-  termSel.onchange = () => { roomsState.term = termSel.value; rerun(); };
-  $("#roomCampus").onchange = (e) => {   // another campus has other buildings
-    roomsState.campus = e.target.value; roomsState.building = ""; $("#roomBuilding").value = ""; rerun(); };
-  $("#roomBuilding").oninput = (e) => { roomsState.building = e.target.value.trim(); rerun(); };
-  daySel.onchange = () => { roomsState.day = Number(daySel.value); rerun(); };
-  $("#roomFrom").onchange = (e) => {
-    roomsState.a = Number(e.target.value);
-    if (roomsState.b <= roomsState.a) { roomsState.b = roomsState.a + 60; $("#roomTo").value = String(roomsState.b); }
-    rerun(); };
-  $("#roomTo").onchange = (e) => {
-    roomsState.b = Number(e.target.value);
-    if (roomsState.b <= roomsState.a) { roomsState.a = roomsState.b - 60; $("#roomFrom").value = String(roomsState.a); }
-    rerun(); };
-  $("#roomPast").onchange = (e) => { roomsState.past = e.target.checked; rerun(); };
-  $("#roomNow").onclick = () => {
-    // 지금 = today's semester too (the index marks it "current")
-    const cur = terms.find((t) => t.status === "current");
-    if (cur && cur.value !== roomsState.term) { roomsState.term = cur.value; termSel.value = cur.value; }
-    const d = new Date(), day = (d.getDay() + 6) % 7;
-    const m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30;
-    const off = day > 5 || m < 8 * 60 || m >= 22 * 60;
-    roomsState.day = Math.min(day, 5);
-    roomsState.a = Math.max(8 * 60, Math.min(m, 22 * 60)); roomsState.b = roomsState.a + 60;
+  if (_roomsWiring) return _roomsWiring;
+  _roomsWiring = (async () => {
+    const terms = await roomTermOptions();
+    const termSel = $("#roomTerm");
+    for (const t of terms) termSel.append(el("option", { value: t.value }, t.label));
+    const want = meta.cur || defaultSemester();
+    roomsState.term = terms.some((t) => t.value === want) ? want : (terms[0]?.value || "");
+    termSel.value = roomsState.term;
+    const daySel = $("#roomDay");
+    DAYS.slice(0, 6).forEach((d, i) => daySel.append(el("option", { value: String(i) }, d)));
+    const now = new Date();
+    roomsState.day = Math.min((now.getDay() + 6) % 7, 5);
     daySel.value = String(roomsState.day);
-    $("#roomFrom").value = String(roomsState.a); $("#roomTo").value = String(roomsState.b);
-    rerun();
-    if (off) $("#roomsSummary").prepend(el("div", { className: "rooms-note" },
-      "지금은 수업 시간이 아닙니다 — 가장 가까운 시간으로 맞췄어요."));
-  };
+    _roomTimeOptions($("#roomFrom"), roomsState.a);
+    _roomTimeOptions($("#roomTo"), roomsState.b);
+    const rerun = () => renderRoomsFinder();
+    termSel.onchange = () => { roomsState.term = termSel.value; rerun(); };
+    $("#roomCampus").onchange = (e) => {   // another campus has other buildings
+      roomsState.campus = e.target.value; roomsState.building = ""; $("#roomBuilding").value = ""; rerun(); };
+    $("#roomBuilding").oninput = (e) => { roomsState.building = e.target.value.trim(); rerun(); };
+    daySel.onchange = () => { roomsState.day = Number(daySel.value); rerun(); };
+    $("#roomFrom").onchange = (e) => {
+      roomsState.a = Number(e.target.value);
+      if (roomsState.b <= roomsState.a) { roomsState.b = roomsState.a + 60; $("#roomTo").value = String(roomsState.b); }
+      rerun(); };
+    $("#roomTo").onchange = (e) => {
+      roomsState.b = Number(e.target.value);
+      if (roomsState.b <= roomsState.a) { roomsState.a = roomsState.b - 60; $("#roomFrom").value = String(roomsState.a); }
+      rerun(); };
+    $("#roomPast").onchange = (e) => { roomsState.past = e.target.checked; rerun(); };
+    $("#roomNow").onclick = async () => {
+      // 지금 = today's semester too (the index marks it "current")
+      const cur = terms.find((t) => t.status === "current");
+      if (cur && cur.value !== roomsState.term) { roomsState.term = cur.value; termSel.value = cur.value; }
+      const d = new Date(), day = (d.getDay() + 6) % 7;
+      const m = Math.floor((d.getHours() * 60 + d.getMinutes()) / 30) * 30;
+      const off = day > 5 || m < 8 * 60 || m >= 22 * 60;
+      roomsState.day = Math.min(day, 5);
+      roomsState.a = Math.max(8 * 60, Math.min(m, 22 * 60)); roomsState.b = roomsState.a + 60;
+      daySel.value = String(roomsState.day);
+      $("#roomFrom").value = String(roomsState.a); $("#roomTo").value = String(roomsState.b);
+      await rerun();
+      if (off) $("#roomsSummary")?.prepend(el("div", { className: "rooms-note" },
+        "지금은 수업 시간이 아닙니다 — 가장 가까운 시간으로 맞췄어요."));
+    };
+    _roomsWired = true;
+  })().finally(() => { _roomsWiring = null; });
+  return _roomsWiring;
 }
 const _roomMeetCache = new Map();   // "year|term" -> roomMeetings(rows)
 async function roomMeetingsFor(termKey) {
@@ -5076,7 +5173,10 @@ function parseHash() {
   const raw = (location.hash || "").slice(1);
   const i = raw.indexOf("/");
   if (i === -1) return { route: raw, param: "" };
-  return { route: raw.slice(0, i), param: decodeURIComponent(raw.slice(i + 1)) };
+  const tail = raw.slice(i + 1);
+  let param = tail;
+  try { param = decodeURIComponent(tail); } catch { /* malformed percent-encoding */ }
+  return { route: raw.slice(0, i), param };
 }
 // Keep the active tab inside the (phone) scrolling strip. Sets scrollLeft directly so
 // the page never scrolls vertically. Re-run when fonts load or tab widths change.
@@ -5225,8 +5325,9 @@ function init() {
   });
   $("#showTimetable")?.addEventListener("click", jumpToTimetable);
   $("#backToSearch")?.addEventListener("click", backToSearch);
-  window.addEventListener("scroll", () => requestAnimationFrame(updateJumpButtons), { passive: true });
-  window.addEventListener("resize", updateJumpButtons);
+  const _updateJumpCoalesced = _rafCoalesce(updateJumpButtons);
+  window.addEventListener("scroll", _updateJumpCoalesced, { passive: true });
+  window.addEventListener("resize", _updateJumpCoalesced);
   $("#expXlsx").addEventListener("click", () => exportSearch("xlsx"));
   $("#expCsv").addEventListener("click", () => exportSearch("csv"));
   $("#ttPng").addEventListener("click", exportTTPng);
@@ -5371,11 +5472,13 @@ async function ensureExploreData() {
         names: raw.strings.names, profs: raw.strings.profs, depts: raw.strings.depts,
         terms: raw.terms, codes: raw.codes, byCode, profById,
       };
+      return _EX;
     } catch (e) {
       console.error(`explore index rejected: ${e.message}`);
-      _EX = _emptyExploreData();
+      return _emptyExploreData();   // not cached: next visit retries
+    } finally {
+      _exLoading = null;
     }
-    return _EX;
   })();
   return _exLoading;
 }
@@ -5540,7 +5643,8 @@ function renderCodeDetail(sbjt_cd) {
 // current / upcoming terms: each section row also shows its meeting times (the
 // explore index has none; the term's class file does)
 async function _fillExploreTimes(table, sbjt_cd) {
-  const open = new Set((_dataIndex?.terms || [])
+  const idx = await dataIndex();
+  const open = new Set((idx?.terms || [])
     .filter((t) => t.status === "current" || t.status === "upcoming").map((t) => `${t.year}|${t.term}`));
   for (const row of table.querySelectorAll(".ex-hrow[data-term]")) {
     const key = row.dataset.term;
