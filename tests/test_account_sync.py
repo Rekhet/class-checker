@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from tests._harness import WebTestCase
+from _harness import WebTestCase
 
 SEM = "2027|U000200001U000300001"
 SUPA = "https://mock-project.supabase.co"

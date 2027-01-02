@@ -5,16 +5,16 @@
 <header class="topbar">
   <h1><a href="./" class="home-link">SNU Class Checker</a></h1>
   <nav class="topnav" id="topnav"></nav>
-  <span id="scopeInfo"></span>
+  <div class="topbar-meta" id="topbarMeta">
+    <span id="headerSem" class="header-sem"></span>
+    <span id="scopeInfo"></span>
+  </div>
   <button type="button" id="themeToggle" class="theme-toggle">🖥️</button>
   <span id="accountBox" class="acct-box" hidden></span>
 </header>
 
 <div class="page" data-page="timetable" data-title="시간표">
 <div class="tt-wrap">
-
-  <!-- timetable sheets (tabs), built in JS from the saved sheets -->
-  <div class="tt-sheets" id="ttSheets"></div>
 
   <div class="tt-cols">
 
@@ -43,7 +43,6 @@
       <p id="termState" class="scope-note term-state" role="status"></p>
       <div class="result-meta-row">
         <div class="result-meta" id="resultCount" role="status" aria-live="polite">검색어를 입력하세요</div>
-        <label class="quick-toggle"><input type="checkbox" id="timedQuick"> 시간 배정만</label>
         <button type="button" id="retrySearch" class="wish-mini hidden">다시 시도</button>
         <button type="button" id="shareSearch" class="wish-mini hidden" title="이 검색 조건을 링크로 복사">검색 링크 복사</button>
       </div>
@@ -60,6 +59,8 @@
 
     <!-- ===== timetable hero ===== -->
     <section class="panel timetable">
+      <!-- timetable sheets (tabs), built in JS from the saved sheets -->
+      <div class="tt-sheets" id="ttSheets"></div>
       <button type="button" id="backToSearch" class="ghost jump-btn" hidden>↑ 검색으로 돌아가기</button>
       <div class="tt-head">
         <div class="tt-title">
@@ -118,3 +119,7 @@
 <button type="button" id="showTimetable" class="jump-float" hidden>내 시간표 보기 ↓</button>
 <div id="detailOverlay" class="detail-overlay hidden"></div>
 <aside id="detailDrawer" class="detail-drawer hidden"></aside>
+
+<!-- ===== time-slot picker modal (body built in JS: openTimeModal) ===== -->
+<div id="timeModalOverlay" class="modal-overlay hidden"></div>
+<div id="timeModal" class="time-modal hidden" role="dialog" aria-modal="true" aria-labelledby="timeModalTitle"></div>

@@ -701,7 +701,7 @@ async function termRows(year, term) {
 }
 // does the query narrow results by anything other than year/term?
 function hasOtherFilters(f) {
-  return !!(f.name || f.department || f.room || f.credits || f.day != null || f.period != null
+  return !!(f.name || f.department || f.room || f.credits || f.days?.length || f.timeSlots?.length
     || f.classifications?.length || f.levels?.length || f.grades?.length
     || f.gradings?.length || f.switchableOnly || f.seatsOnly || f.cancelOnly
     || f.englishOnly || f.emptyOnly || f.timedOnly);
@@ -761,7 +761,11 @@ function matchRow(c, f) {
   if (f.grades?.length && !f.grades.includes(gradeBucket(c.grade))) return false;
   const cls = c.classification || [];
   if (f.classifications?.length && !f.classifications.some((x) => cls.includes(x))) return false;
-  if (f.levels?.length && !f.levels.some((x) => cls.includes(x))) return false;
+  if (f.levels?.length) {
+    const ok = f.levels.some((lv) =>
+      lv === "대학원" ? GRAD_LEVELS.some((g) => cls.includes(g)) : cls.includes(lv));
+    if (!ok) return false;
+  }
   if (f.credits != null) {
     const cr = Number(c.credits);
     if (f.credits === "4+" ? !(cr >= 4) : cr !== f.credits) return false;
@@ -775,10 +779,20 @@ function matchRow(c, f) {
   if (f.seatsOnly && !(c.quota != null && c.applied != null && c.quota - c.applied > 0)) return false;
   // 취소여석 배지(지정 시간대 신청 대상); 미수집(null)은 필터에서 제외된다
   if (f.cancelOnly && c.cancel_vacancy !== 1) return false;
-  if (f.day != null || f.period != null) {
-    if (!(c.slots || []).some((s) =>
-      (f.day == null || s.day_index === f.day) && (f.period == null || s.period === f.period)))
+  if (f.days?.length) {
+    if (!(c.slots || []).some((s) => s.day_index != null && f.days.includes(s.day_index)))
       return false;
+  }
+  if (f.timeSlots?.length) {
+    const ms = timedMeetings(c);
+    if (!ms.length) return false;
+    if (f.timeMode === "fit") {
+      if (!ms.every((m) => f.timeSlots.some((iv) => iv.day === m.day && iv.a <= m.a && m.b <= iv.b)))
+        return false;
+    } else {
+      if (!ms.some((m) => f.timeSlots.some((iv) => iv.day === m.day && m.a < iv.b && iv.a < m.b)))
+        return false;
+    }
   }
   return true;
 }
@@ -986,9 +1000,248 @@ function hhmm(min) {
   return `${String((min / 60) | 0).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
 
-// ---------- search rail (name input + foldable advanced filters) ----------
-// 과정(level)+이수구분(type) share one chip row: every classification token is a
-// chip; currentFilters() splits the selected ones back into levels vs types.
+// ---------- time-slot grid filter (interactive modal) ----------
+const TG_START = 8 * 60;          // 08:00
+const TG_END = 22 * 60;           // 22:00
+const TG_STEP = 30;               // 30-min cells
+const TG_ROWS = (TG_END - TG_START) / TG_STEP;
+let _timeCells = new Set();       // committed keys: "day:startMin"
+let _timeMode = "overlap";        // "overlap" (겹치는 강좌) | "fit" (안에 들어가는 강좌)
+let _timeModalOpen = false;
+let _tgDragCleanup = null;
+
+function selectedTimeIntervals(cells = _timeCells) {
+  const byDay = new Map();
+  for (const key of cells) {
+    const [dStr, mStr] = key.split(":");
+    const d = Number(dStr), m = Number(mStr);
+    if (!Number.isInteger(d) || !Number.isInteger(m)) continue;
+    if (!byDay.has(d)) byDay.set(d, []);
+    byDay.get(d).push(m);
+  }
+  const out = [];
+  for (const d of [...byDay.keys()].sort((a, b) => a - b)) {
+    const mins = byDay.get(d).sort((a, b) => a - b);
+    let a = mins[0], b = a + TG_STEP;
+    for (let i = 1; i < mins.length; i++) {
+      if (mins[i] <= b) b = Math.max(b, mins[i] + TG_STEP);
+      else { out.push({ day: d, a, b }); a = mins[i]; b = a + TG_STEP; }
+    }
+    out.push({ day: d, a, b });
+  }
+  return out;
+}
+function formatTimeIntervals(intervals, max = 2) {
+  if (!intervals.length) return "";
+  const head = intervals.slice(0, max).map((iv) => `${DAYS[iv.day]} ${hhmm(iv.a)}~${hhmm(iv.b)}`).join(", ");
+  return intervals.length > max ? `${head} 외 ${intervals.length - max}` : head;
+}
+function setTimeSelectionFromIntervals(intervals, mode = "overlap") {
+  _timeCells = new Set();
+  for (const iv of intervals || []) {
+    if (!Number.isInteger(iv.day) || iv.day < 0 || iv.day >= DAYS.length) continue;
+    const start = Math.max(TG_START, Math.floor(iv.a / TG_STEP) * TG_STEP);
+    const end = Math.min(TG_END, Math.ceil(iv.b / TG_STEP) * TG_STEP);
+    for (let m = start; m < end; m += TG_STEP) _timeCells.add(`${iv.day}:${m}`);
+  }
+  _timeMode = mode === "fit" ? "fit" : "overlap";
+  updateTimeFilterButton();
+}
+function updateTimeFilterButton() {
+  const btn = $("#timeFilterBtn"), clr = $("#timeFilterClear");
+  if (!btn) return;
+  const ivs = selectedTimeIntervals();
+  if (!ivs.length) {
+    btn.textContent = "시간 설정";
+    btn.classList.remove("on");
+    btn.title = "시간표 그리드에서 원하는 시간대를 선택합니다";
+    if (clr) clr.hidden = true;
+  } else {
+    const label = formatTimeIntervals(ivs, 1);
+    btn.textContent = label;
+    btn.classList.add("on");
+    btn.title = `${_timeMode === "fit" ? "선택 시간 내 강좌" : "선택 시간 포함 강좌"}: ${formatTimeIntervals(ivs, 6)}`;
+    if (clr) clr.hidden = false;
+  }
+}
+function closeTimeModal() {
+  if (!_timeModalOpen) return;
+  _timeModalOpen = false;
+  if (_tgDragCleanup) { _tgDragCleanup(); _tgDragCleanup = null; }
+  $("#timeModal")?.classList.add("hidden");
+  $("#timeModalOverlay")?.classList.add("hidden");
+  $("#timeFilterBtn")?.focus();
+}
+function openTimeModal() {
+  const modal = $("#timeModal"), overlay = $("#timeModalOverlay");
+  if (!modal || !overlay) return;
+  _timeModalOpen = true;
+  const draft = new Set(_timeCells);
+  let draftMode = _timeMode;
+  const busy = timetableBusy();
+  const isBusy = (d, m) => busy.some((x) => x.day === d && m < x.b && x.a < m + TG_STEP);
+
+  const cellMap = new Map();
+  const summaryEl = el("span", { className: "tg-summary", id: "tgSummary" });
+  const modeHint = el("span", { className: "tg-mode-hint" });
+  const modeButtons = new Map();
+
+  const refreshSummary = () => {
+    const ivs = selectedTimeIntervals(draft);
+    summaryEl.textContent = ivs.length
+      ? `${draft.size}칸 · ${formatTimeIntervals(ivs, 3)}`
+      : "클릭하거나 드래그해 시간대를 선택하세요";
+  };
+  const syncModeUI = () => {
+    for (const [m, b] of modeButtons) {
+      const on = m === draftMode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    modeHint.textContent = draftMode === "fit"
+      ? "강좌의 모든 수업 시간이 선택한 칸 안에 들어가는 강좌만 표시"
+      : "선택한 시간대와 겹치는 수업이 있는 강좌 표시";
+  };
+  const syncCells = () => {
+    for (const [k, node] of cellMap) node.classList.toggle("on", draft.has(k));
+    refreshSummary();
+  };
+
+  // header
+  const head = el("div", { className: "tg-head" },
+    el("h3", { id: "timeModalTitle" }, "시간대 선택"),
+    el("button", { type: "button", className: "d-close", "aria-label": "닫기", onclick: closeTimeModal }, "×"));
+
+  // mode bar + legend
+  const mkModeBtn = (mode, text) => {
+    const b = el("button", {
+      type: "button", className: "chip-tog", "aria-pressed": "false",
+      onclick: () => { draftMode = mode; syncModeUI(); },
+    }, text);
+    modeButtons.set(mode, b);
+    return b;
+  };
+  const toolbar = el("div", { className: "tg-toolbar" },
+    el("div", { className: "tg-modes" },
+      mkModeBtn("overlap", "겹치는 강좌"),
+      mkModeBtn("fit", "시간 내 포함")),
+    modeHint,
+    busy.length ? el("span", { className: "tg-legend" }, el("i", { className: "tg-swatch" }), "현재 시간표") : "");
+
+  // interactive grid
+  const grid = el("div", { className: "tg-grid", role: "grid", "aria-label": "요일별 시간대 선택" });
+  grid.append(el("div", { className: "tg-corner" }));
+  DAYS.forEach((d, di) => {
+    grid.append(el("button", {
+      type: "button", className: "tg-day-hd", title: `${d}요일 전체 선택/해제`,
+      onclick: () => {
+        let allOn = true;
+        for (let r = 0; r < TG_ROWS; r++) if (!draft.has(`${di}:${TG_START + r * TG_STEP}`)) { allOn = false; break; }
+        for (let r = 0; r < TG_ROWS; r++) {
+          const k = `${di}:${TG_START + r * TG_STEP}`;
+          if (allOn) draft.delete(k); else draft.add(k);
+        }
+        syncCells();
+      },
+    }, d));
+  });
+
+  for (let r = 0; r < TG_ROWS; r++) {
+    const m = TG_START + r * TG_STEP;
+    const isHalf = m % 60 !== 0;
+    if (!isHalf) {
+      grid.append(el("button", {
+        type: "button", className: "tg-time-hd", title: `${hhmm(m)}~${hhmm(m + 60)} 월~금 선택/해제`,
+        onclick: () => {
+          const keys = [];
+          for (let di = 0; di < 5; di++) { keys.push(`${di}:${m}`, `${di}:${m + TG_STEP}`); }
+          const allOn = keys.every((k) => draft.has(k));
+          keys.forEach((k) => (allOn ? draft.delete(k) : draft.add(k)));
+          syncCells();
+        },
+      }, hhmm(m)));
+    } else {
+      grid.append(el("div", { className: "tg-time-hd half", "aria-hidden": "true" }));
+    }
+    for (let di = 0; di < DAYS.length; di++) {
+      const k = `${di}:${m}`;
+      const cls = "tg-cell" + (isHalf ? " half" : "") + (isBusy(di, m) ? " busy" : "") + (draft.has(k) ? " on" : "");
+      const cell = el("div", { className: cls, role: "gridcell", title: `${DAYS[di]} ${hhmm(m)}~${hhmm(m + TG_STEP)}` });
+      cell.dataset.day = String(di);
+      cell.dataset.row = String(r);
+      cell.dataset.key = k;
+      cellMap.set(k, cell);
+      grid.append(cell);
+    }
+  }
+
+  // drag rectangle paint (mouse + touch)
+  let drag = null;
+  const applyRect = (d1, r1) => {
+    if (!drag) return;
+    draft.clear();
+    for (const k of drag.base) draft.add(k);
+    const dMin = Math.min(drag.d0, d1), dMax = Math.max(drag.d0, d1);
+    const rMin = Math.min(drag.r0, r1), rMax = Math.max(drag.r0, r1);
+    for (let d = dMin; d <= dMax; d++) {
+      for (let r = rMin; r <= rMax; r++) {
+        const k = `${d}:${TG_START + r * TG_STEP}`;
+        if (drag.adding) draft.add(k); else draft.delete(k);
+      }
+    }
+    syncCells();
+  };
+  const onDown = (e) => {
+    const cell = e.target.closest?.(".tg-cell");
+    if (!cell || (e.button !== undefined && e.button !== 0)) return;
+    e.preventDefault();
+    const d0 = Number(cell.dataset.day), r0 = Number(cell.dataset.row);
+    drag = { d0, r0, adding: !draft.has(cell.dataset.key), base: new Set(draft) };
+    applyRect(d0, r0);
+  };
+  const onMove = (e) => {
+    if (!drag) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".tg-cell");
+    if (!hit) return;
+    applyRect(Number(hit.dataset.day), Number(hit.dataset.row));
+  };
+  const onUp = () => { drag = null; };
+  grid.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+  _tgDragCleanup = () => {
+    grid.removeEventListener("pointerdown", onDown);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+  };
+
+  // footer
+  const foot = el("div", { className: "tg-foot" },
+    summaryEl,
+    el("div", { className: "tg-acts" },
+      el("button", { type: "button", className: "ghost", onclick: () => { draft.clear(); syncCells(); } }, "초기화"),
+      el("button", { type: "button", className: "ghost", onclick: closeTimeModal }, "취소"),
+      el("button", {
+        type: "button", id: "timeModalApply",
+        onclick: () => {
+          _timeCells = new Set(draft);
+          _timeMode = draftMode;
+          updateTimeFilterButton();
+          closeTimeModal();
+          updateFilterPending();
+        },
+      }, "적용")));
+
+  modal.replaceChildren(head, toolbar, el("div", { className: "tg-body" }, grid), foot);
+  syncModeUI();
+  refreshSummary();
+  overlay.classList.remove("hidden");
+  modal.classList.remove("hidden");
+}
+
+// ---------- search rail (name input + quick checks + foldable advanced filters) ----------
 function buildFilters() {
   const form = $("#searchForm");
   const sel = (name) => el("select", { name, id: name });
@@ -998,6 +1251,15 @@ function buildFilters() {
   form.append(el("input", {
     type: "text", name: "name", id: "name", className: "name-input", placeholder: "강좌명·교수 검색",
   }));
+
+  // always-visible quick filter toggles (visible even when advanced filters are collapsed)
+  const timed = el("input", { type: "checkbox", id: "timedOnly" });   // only classes with a scheduled time
+  const empty = el("input", { type: "checkbox", id: "emptyOnly" });   // only classes that fit the free slots
+  const seat = el("input", { type: "checkbox", id: "seatsOnly" });    // only 여석(정원−신청) 있음
+  form.append(el("div", { className: "quick-checks" },
+    el("label", {}, timed, " 시간 배정만"),
+    el("label", {}, empty, " 빈 시간만"),
+    el("label", {}, seat, " 여석 있음만")));
 
   // advanced filters, smoothly expanded/collapsed by #filterToggle
   const adv = el("div", { className: "adv", id: "advFilters" });
@@ -1010,16 +1272,26 @@ function buildFilters() {
   deptLabel.append(el("datalist", { id: "deptList" }));
   grid.append(deptLabel);
   grid.append(labeled("강의실", el("input", { type: "text", name: "roomFilter", id: "roomFilter", placeholder: "예: 38 또는 38-422" })));
-  grid.append(labeled("요일", sel("day")));
-  grid.append(labeled("교시", sel("period")));
   grid.append(labeled("학점", el("select", { name: "credits", id: "credits" },
     el("option", { value: "" }, "전체"),
     el("option", { value: "1" }, "1학점"),
     el("option", { value: "2" }, "2학점"),
     el("option", { value: "3" }, "3학점"),
     el("option", { value: "4+" }, "4학점 이상"))));
+  const timeBtn = el("button", {
+    type: "button", id: "timeFilterBtn", className: "time-filter-btn",
+    onclick: openTimeModal,
+  }, "시간 설정");
+  const timeClr = el("button", {
+    type: "button", id: "timeFilterClear", className: "time-filter-clear",
+    title: "시간대 조건 초기화", "aria-label": "시간대 조건 초기화", hidden: true,
+    onclick: () => { _timeCells.clear(); updateTimeFilterButton(); updateFilterPending(); },
+  }, "×");
+  grid.append(labeled("시간대", el("div", { className: "time-filter-ctl" }, timeBtn, timeClr)));
   adv.append(grid);
 
+  adv.append(el("div", { className: "adv-label" }, "요일"));
+  adv.append(el("div", { className: "chips", id: "dayChips" }));
   adv.append(el("div", { className: "adv-label" }, "과정"));
   adv.append(el("div", { className: "chips", id: "levelChips" }));
   adv.append(el("div", { className: "adv-label" }, "이수구분"));
@@ -1029,18 +1301,12 @@ function buildFilters() {
   adv.append(el("div", { className: "adv-label" }, "평가방식"));
   adv.append(el("div", { className: "chips", id: "gradingChips" }));
 
-  const empty = el("input", { type: "checkbox", id: "emptyOnly" });   // only classes that fit the free slots
-  const timed = el("input", { type: "checkbox", id: "timedOnly" });   // only classes with a scheduled time
   const eng = el("input", { type: "checkbox", id: "englishOnly" });   // only 영어강의
   const sw = el("input", { type: "checkbox", id: "switchableOnly" }); // only 평가방식 전환가능
-  const seat = el("input", { type: "checkbox", id: "seatsOnly" });    // only 여석(정원−신청) 있음
   const cancel = el("input", { type: "checkbox", id: "cancelOnly" }); // only 취소여석 배지
   adv.append(el("div", { className: "adv-checks" },
-    el("label", {}, empty, " 빈 시간만"),
-    el("label", {}, timed, " 시간 배정만"),
     el("label", {}, eng, " 영어강의만"),
     el("label", {}, sw, " 평가방식 전환가능만"),
-    el("label", {}, seat, " 여석 있음만"),
     el("label", {}, cancel, " 취소여석만")));
   form.append(adv);
 
@@ -1050,6 +1316,7 @@ function buildFilters() {
   // submit button, so appearing on blur never moves the button under the pointer)
   form.append(el("button", { type: "button", id: "filterSummary", className: "filter-summary",
     hidden: true, onclick: () => setAdvancedOpen(true) }));
+  updateTimeFilterButton();
 }
 // multi-select chip row: click toggles .on; currentFilters reads the selected set
 function fillChips(containerId, tokens, labelOf = (t) => t) {
@@ -1077,13 +1344,15 @@ function filterSummaryParts() {
   const val = (n) => (f.elements[n]?.value || "").trim();
   const opt = (id) => { const s = $("#" + id); return s && s.value !== "" ? (s.selectedOptions?.[0]?.textContent || s.value).trim() : ""; };
   if (val("department")) parts.push(val("department"));
+  const days = [...$$("#dayChips .chip-tog.on")].map((c) => c.textContent.trim());
+  if (days.length) parts.push(`${days.join("·")}요일`);
+  const ivs = selectedTimeIntervals();
+  if (ivs.length) parts.push(`시간 ${formatTimeIntervals(ivs, 1)}`);
   for (const id of ["levelChips", "typeChips", "gradeChips", "gradingChips"])
     parts.push(...[...$$(`#${id} .chip-tog.on`)].map((c) => c.textContent.trim()));
-  if (opt("day")) parts.push(`${opt("day")}요일`.replace("요일요일", "요일"));
-  if (opt("period")) parts.push(opt("period"));
   if (opt("credits")) parts.push(opt("credits"));
   if (val("roomFilter")) parts.push(`강의실 ${val("roomFilter")}`);
-  for (const id of ["emptyOnly", "englishOnly", "switchableOnly", "seatsOnly", "cancelOnly"]) {
+  for (const id of ["englishOnly", "switchableOnly", "cancelOnly"]) {
     const box = $("#" + id);
     if (box?.checked) parts.push(box.closest("label").textContent.trim().replace(/만$/, ""));
   }
@@ -1136,13 +1405,7 @@ function fillSelects() {
   year.append(el("option", { value: "" }, "전체 All"));
   const term = $("#term");
   term.append(el("option", { value: "" }, "전체 All"));
-  const day = $("#day");
-  day.append(el("option", { value: "" }, "전체 All"));
-  DAYS.forEach((d, i) => day.append(el("option", { value: i }, `${d} ${DAY_EN[i]}`)));
-  const period = $("#period");
-  period.append(el("option", { value: "" }, "전체 All"));
-  PERIODS.forEach((p) => period.append(
-    el("option", { value: p }, `${p}교시 (${periodLabel(p)}:00~)`)));
+  fillChips("dayChips", DAYS.map((_, i) => String(i)), (i) => DAYS[Number(i)]);
   // admin panels (refresh, 인원 추이 collection) — absent on a production page
   for (const sel of [$("#refreshTerm"), $("#cntTerm")].filter(Boolean)) {
     sel.append(el("option", { value: "" }, "전체 All"));
@@ -1210,30 +1473,40 @@ async function loadDepartments() {
   dl.replaceChildren(...departments.map((d) => el("option", { value: d })));
 }
 
-// 과정 (level) and 이수구분 (type) come from the same classification list; LEVELS
-// marks which tokens are "과정" so currentFilters can split the selected chips.
+// 과정 (level) and 이수구분 (type) come from the same classification list.
+// 과정 collapses graduate subtypes (석사/박사/석박사통합/대학원) into "대학원".
 const LEVELS = ["학사", "대학원", "석박사통합", "석사", "박사"];
+const GRAD_LEVELS = ["대학원", "석박사통합", "석사", "박사"];
+const TYPE_ORDER = ["전필", "전선", "교양", "교직", "일선", "공통", "학석사통합", "논문"];
 async function loadClassifications() {
   const { classifications } = await dataIndex();
-  fillChips("levelChips", classifications.filter((t) => LEVELS.includes(t)));    // 과정
-  fillChips("typeChips", classifications.filter((t) => !LEVELS.includes(t)));    // 이수구분
+  const levels = [];
+  if (classifications.includes("학사")) levels.push("학사");
+  if (classifications.some((t) => GRAD_LEVELS.includes(t))) levels.push("대학원");
+  fillChips("levelChips", levels);
+  const rank = (t) => { const i = TYPE_ORDER.indexOf(t); return i === -1 ? TYPE_ORDER.length : i; };
+  const types = classifications
+    .filter((t) => !LEVELS.includes(t))
+    .sort((a, b) => rank(a) - rank(b) || _collate(a, b));
+  fillChips("typeChips", types);
 }
 
-// 학년: raw '0' means 전학년 (no grade restriction); show it readably.
-// 5·6년제(건축·약학) 5/6학년은 검색 칩에서 "5+학년" 하나로 묶는다(소수 과목).
+// 학년: raw '0' (대학원/미지정)은 별도 칩을 두지 않고 전체 미선택으로 검색한다.
+// 5·6년제(건축·약학) 5/6학년은 검색 칩에서 "5학년 +" 하나로 묶는다(소수 과목).
 const gradeBucket = (g) => {
   const s = String(g ?? "");
   const n = parseInt(s, 10);
   return n >= 5 ? "5학년 +" : s;
 };
 const gradeLabel = (g) => {
-  if (g === "0") return "전학년 All-yr";
   if (g === "6") return "6학년";   // 약학 6년제: 원본은 접미사 없는 '6'
   return g;
 };
 async function loadGrades() {
   const { grades } = await dataIndex();
-  fillChips("gradeChips", [...new Set(grades.map(gradeBucket))], gradeLabel);
+  const buckets = [...new Set(grades.filter((g) => g && g !== "0").map(gradeBucket))];
+  buckets.sort((a, b) => (parseInt(a, 10) || 99) - (parseInt(b, 10) || 99));
+  fillChips("gradeChips", buckets, gradeLabel);
 }
 
 // 평가방식 (성적부여형태): 미수집 데이터셋(index.json에 gradings 없음)이어도 칩은
@@ -1308,15 +1581,16 @@ function currentFilters() {
   const f = $("#searchForm");
   const val = (n) => f.elements[n].value.trim();
   const chipVals = (id) => [...$$(`#${id} .chip-tog.on`)].map((c) => c.dataset.value);
-  const num = (n) => { const v = val(n); return v === "" ? null : Number(v); };
   return {
     year: val("year") || null, term: val("term") || null,
     name: val("name"), department: val("department"),
-    classifications: chipVals("typeChips"),   // 이수구분 (전선/전필/교양…)
-    levels: chipVals("levelChips"),            // 과정 (학사/석사/박사…)
+    classifications: chipVals("typeChips"),   // 이수구분 (전필/전선/교양…)
+    levels: chipVals("levelChips"),            // 과정 (학사/대학원)
     grades: chipVals("gradeChips"),
     gradings: chipVals("gradingChips"),        // 평가방식 (A~F / S/U / S+/S/U)
-    day: num("day"), period: num("period"),
+    days: chipVals("dayChips").map(Number),    // 요일 다중 선택 (0..5)
+    timeSlots: selectedTimeIntervals(),        // 시간대 그리드 선택 구간
+    timeMode: _timeMode,
     credits: (() => { const v = val("credits"); return v === "" ? null : (v === "4+" ? "4+" : Number(v)); })(),
     room: val("roomFilter"),
     englishOnly: $("#englishOnly")?.checked || false,
@@ -1351,7 +1625,6 @@ async function doSearch(e) {
   updateScope();
   updateFilterPending();
   updateTermState(lastFilters);
-  if ($("#timedQuick")) $("#timedQuick").checked = !!lastFilters.timedOnly;
 }
 // one line about an upcoming term's data: how much of the timetable is published
 async function updateTermState(f) {
@@ -1382,7 +1655,11 @@ function updateScope() {
   else if (t) m = terms.find((x) => x.term === t);
   else if (y) m = terms.find((x) => x.year === y);
   m = m || terms[0];
-  info.textContent = m ? `${m.label} · ${(m.count || 0).toLocaleString()}개 강좌` : "";
+  if (!m) { info.textContent = ""; return; }
+  const sameAsHeader = $("#headerSem")?.firstChild && `${m.year}|${m.term}` === meta.cur;
+  info.textContent = sameAsHeader
+    ? `${(m.count || 0).toLocaleString()}개 강좌`
+    : `${m.label} · ${(m.count || 0).toLocaleString()}개 강좌`;
 }
 
 let _loadingMore = false;
@@ -1776,7 +2053,7 @@ function _buildSheetPicker(group) {
 }
 function _buildSemToggle() {
   const sel = el("select", {
-    className: "sem-toggle", title: "학기 전환",
+    id: "semToggle", className: "sem-toggle", title: "학기 전환", "aria-label": "학기 전환",
     onchange: (e) => switchSemester(e.target.value),
   });
   for (const key of availableSemesters()) {
@@ -1785,6 +2062,10 @@ function _buildSemToggle() {
     sel.append(o);
   }
   return sel;
+}
+function renderHeaderSem() {
+  const host = $("#headerSem"); if (!host) return;
+  host.replaceChildren(_buildSemToggle());
 }
 function switchSemester(key) {
   if (!key || key === meta.cur) return;
@@ -1802,6 +2083,7 @@ function switchSemester(key) {
   doSearch();                                     // re-run search for the new year/term
 }
 function renderSheetsNow() {
+  renderHeaderSem();
   const box = $("#ttSheets"); if (!box) return;
   box.replaceChildren();
   const group = meta.ids
@@ -1812,7 +2094,7 @@ function renderSheetsNow() {
   box.append(el("button", { type: "button", className: "tt-sheet add", title: "시간표 추가", onclick: addSheet }, "＋ 시간표 추가"));
   if (activeId() != null) box.append(el("button", { type: "button", className: "tt-sheet add",
     title: "지금 시간표를 복사해 대안 계획을 만듭니다", onclick: duplicateSheet }, "⧉ 복제"));
-  box.append(_buildSemToggle());
+  updateScope();
   updateHero();
 }
 
@@ -4810,12 +5092,12 @@ window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",
 let _filtersReadyResolve;
 const _filtersReady = new Promise((resolve) => { _filtersReadyResolve = resolve; });
 const SHARE_FIELDS = [["year", "y", "year"], ["term", "t", "term"], ["name", "q", "name"],
-  ["department", "d", "department"], ["room", "r", "roomFilter"], ["day", "day", "day"],
-  ["period", "p", "period"], ["credits", "cr", "credits"]];
+  ["department", "d", "department"], ["room", "r", "roomFilter"], ["credits", "cr", "credits"]];
 const SHARE_CHIPS = [["classifications", "c", "typeChips"], ["levels", "lv", "levelChips"],
-  ["grades", "g", "gradeChips"], ["gradings", "gd", "gradingChips"]];
+  ["grades", "g", "gradeChips"], ["gradings", "gd", "gradingChips"], ["days", "day", "dayChips"]];
 const SHARE_FLAGS = [["englishOnly", "en"], ["switchableOnly", "sw"], ["emptyOnly", "fit"],
   ["timedOnly", "tm"], ["seatsOnly", "seat"], ["cancelOnly", "cv"]];
+const ADV_FLAG_KEYS = new Set(["englishOnly", "switchableOnly", "cancelOnly"]);
 const shareUrl = (hash) => location.origin + location.pathname + location.search + hash;
 const classHash = (year, term, key) =>
   `#class/${encodeURIComponent(`${year}|${term}`)}/${encodeURIComponent(key)}`;
@@ -4826,6 +5108,10 @@ function searchHash(f) {
   for (const [k, short] of SHARE_FIELDS) if (f[k] != null && f[k] !== "") p.set(short, f[k]);
   for (const [k, short] of SHARE_CHIPS) if (f[k]?.length) p.set(short, f[k].join(","));
   for (const [k, short] of SHARE_FLAGS) if (f[k]) p.set(short, "1");
+  if (f.timeSlots?.length) {
+    p.set("ts", f.timeSlots.map((iv) => `${iv.day}:${iv.a}-${iv.b}`).join(","));
+    if (f.timeMode === "fit") p.set("tmode", "fit");
+  }
   return "#search/" + p.toString();
 }
 // "year|term/SBJT(LT)" -> { year, term, sbjt, lt, key } or null
@@ -4846,17 +5132,31 @@ async function applySearchLink(query) {
   await _filtersReady;
   const p = new URLSearchParams(query);
   for (const [, short, id] of SHARE_FIELDS) { const e = $("#" + id); if (e) e.value = p.get(short) ?? ""; }
-  let advanced = !!(p.get("d") || p.get("r") || p.get("day") || p.get("p") || p.get("cr"));
-  for (const [, short, id] of SHARE_CHIPS) {
-    const want = new Set((p.get(short) || "").split(",").filter(Boolean));
+  let advanced = !!(p.get("d") || p.get("r") || p.get("cr"));
+  for (const [k, short, id] of SHARE_CHIPS) {
+    const raw = (p.get(short) || "").split(",").filter(Boolean);
+    const want = new Set(k === "levels"
+      ? raw.map((v) => (GRAD_LEVELS.includes(v) ? "대학원" : v))
+      : raw);
     if (want.size) advanced = true;
     $$(`#${id} .chip-tog`).forEach((ch) => ch.setAttribute("aria-pressed",
       String(ch.classList.toggle("on", want.has(ch.dataset.value)))));
   }
+  const tsRaw = p.get("ts") || "";
+  if (tsRaw) {
+    const ivs = tsRaw.split(",").map((seg) => {
+      const m = /^(\d):(\d+)-(\d+)$/.exec(seg.trim());
+      return m ? { day: Number(m[1]), a: Number(m[2]), b: Number(m[3]) } : null;
+    }).filter(Boolean);
+    setTimeSelectionFromIntervals(ivs, p.get("tmode") === "fit" ? "fit" : "overlap");
+    if (ivs.length) advanced = true;
+  } else {
+    setTimeSelectionFromIntervals([], "overlap");
+  }
   for (const [k, short] of SHARE_FLAGS) {
     const e = $("#" + k); if (!e) continue;
     e.checked = p.get(short) === "1";
-    if (e.checked) advanced = true;
+    if (e.checked && ADV_FLAG_KEYS.has(k)) advanced = true;
   }
   if (advanced && !$("#advFilters")?.classList.contains("open")) setAdvancedOpen(true);
   updateScope();
@@ -5195,7 +5495,8 @@ function showPage(name) {
   pages.forEach((p) => p.classList.toggle("active", p.dataset.page === name));
   $$("#topnav .nav-link").forEach((n) => n.classList.toggle("active", n.dataset.page === name));
   _revealActiveTab();
-  // "2027 1학기 · 7,075개 강좌" describes the 시간표 search scope only
+  // header semester toggle + scope count describe the 시간표 page only
+  if ($("#topbarMeta")) $("#topbarMeta").hidden = name !== "timetable";
   if ($("#scopeInfo")) $("#scopeInfo").hidden = name !== "timetable";
   if (name === "trend") ensureTrend();   // lazy-init the trend page on first view
   if (name === "grad") renderGrad();     // recompute the audit each view
@@ -5294,7 +5595,12 @@ function init() {
     if (document.visibilityState === "visible" && Object.keys(_watch.items).length) checkWatches();
   });
   $("#detailOverlay").addEventListener("click", closeDetail);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+  $("#timeModalOverlay")?.addEventListener("click", closeTimeModal);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (_timeModalOpen) { closeTimeModal(); return; }
+    closeDetail();
+  });
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const tag = (e.target.tagName || "").toLowerCase();
@@ -5320,10 +5626,6 @@ function init() {
   });
   $("#retrySearch")?.addEventListener("click", doSearch);
   window.matchMedia?.("(max-width: 760px)").addEventListener?.("change", () => renderTT());
-  $("#timedQuick")?.addEventListener("change", (e) => {   // mirrors 상세 검색 '시간 배정만'
-    if ($("#timedOnly")) $("#timedOnly").checked = e.target.checked;
-    doSearch();
-  });
   $("#showTimetable")?.addEventListener("click", jumpToTimetable);
   $("#backToSearch")?.addEventListener("click", backToSearch);
   const _updateJumpCoalesced = _rafCoalesce(updateJumpButtons);
