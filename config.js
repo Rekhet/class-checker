@@ -47,3 +47,14 @@ window.MAX_SHEETS = 1000;
 // It backs the drawer's 원본 link (the course page on the sugang site). Empty =
 // that row is hidden; the 국문/영문 file links do not depend on it.
 window.SYLLABUS_PROXY = "";
+
+// Optional Google login + Supabase RLS sync (Path A: zero Edge Functions).
+// Keep enabled:false until the RLS migration is applied and Google OAuth is
+// configured in Supabase Dashboard. Only public values go here (never service_role).
+// Example:
+//   window.ACCOUNT_SYNC = {
+//     enabled: true,
+//     supabaseUrl: "https://fleuikujmgbimoimcufu.supabase.co",
+//     publishableKey: "sb_publishable_...",
+//   };
+window.ACCOUNT_SYNC = window.ACCOUNT_SYNC || { enabled: false, supabaseUrl: "", publishableKey: "" };

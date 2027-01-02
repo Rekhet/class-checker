@@ -13,10 +13,15 @@
   const get = (url) => fetch(url, { cache: "no-cache" })
     .then((r) => (r.ok ? r.text() : null))
     .catch(() => null);   // optional partial unavailable (e.g. dev.html on a static host)
-  const [app, ...html] = await Promise.all([get("app.js"), ...parts.map(get)]);
+  const [app, acct, ...html] = await Promise.all([get("app.js"), get("account.js"), ...parts.map(get)]);
   for (const h of html) if (h != null) mount.insertAdjacentHTML("beforeend", h);
   const s = document.createElement("script");
   if (app != null) s.textContent = app + "\n//# sourceURL=app.js";
   else s.src = "app.js?v=" + Date.now();   // fetch failed: let the browser try itself
   document.body.appendChild(s);
+  if (acct != null) {
+    const a = document.createElement("script");
+    a.textContent = acct + "\n//# sourceURL=account.js";
+    document.body.appendChild(a);
+  }
 })();

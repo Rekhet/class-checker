@@ -929,6 +929,13 @@ body.detail-open .toast { bottom: auto; top: calc(16px + env(safe-area-inset-top
 body.detail-open .toast.show { transform: translate(-50%, 0); }
 /* header: with the scope line hidden (other tabs) the theme button keeps the right edge */
 #scopeInfo[hidden] + .theme-toggle { margin-left: auto; }
+.acct-box { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; flex-shrink: 0; }
+.acct-box[hidden] { display: none; }
+.acct-btn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px;
+  border: 1px solid var(--cp-line); background: transparent; color: inherit; cursor: pointer; }
+.acct-btn:hover { background: var(--cp-hover, rgba(127,127,127,.12)); }
+.acct-status { font-size: 11.5px; opacity: .78; white-space: nowrap; }
+.acct-status.is-error, .acct-status.is-offline { color: var(--cp-warn, #c2410c); opacity: 1; }
 /* phones: the remaining small controls reachable with a thumb (10-30 UX-13, retest N7) */
 @media (max-width: 760px) {
   .tt-sheet .sheet-pen, .tt-sheet .sheet-x { min-width: 44px; min-height: 44px; }

@@ -1579,7 +1579,7 @@ function _writeSheet(id, classes) { _storeWrite(_sheetKey(id), classes); }
 // metadata write is rAF-coalesced: a bulk add/deleteSheet loop mutates `meta` many times
 // per frame but persists ONCE. Was O(n²) — re-serializing the whole growing meta on every
 // op. `meta` in memory is always authoritative; only the write to disk is deferred.
-function _saveMetaNow() { _storeWrite(META_KEY, meta); }
+function _saveMetaNow() { _storeWrite(META_KEY, meta); _emitAccountChange(); }
 function flushMeta() { _saveMeta.flush(); }
 // LRU: bring a sheet's classes into memory (most-recent), flushing+dropping the
 // least-recently-used ones beyond MAX_LIVE_SHEETS (never the active sheet).
@@ -1642,6 +1642,7 @@ function saveTT() {
   meta.counts[id] = timetable.length;
   _writeSheet(id, timetable);           // O(active sheet) — not every sheet
   _saveMeta();
+  _emitAccountChange();
 }
 // copy the open sheet into a new sheet of the same semester ("시간표 1 복사")
 function duplicateSheet() {
@@ -1976,7 +1977,7 @@ function refreshCardStatesNow() {
 
 // ---------- wishlist (bookmarked courses, separate from any sheet) ----------
 function _loadWishlist() { return _storeReadEntries(WISHLIST_KEY, "wishlist"); }
-function saveWishlist() { _storeWrite(WISHLIST_KEY, wishlist); }
+function saveWishlist() { _storeWrite(WISHLIST_KEY, wishlist); _emitAccountChange(); }
 function inWish(c) { const k = classKey(c); return wishlist.some((x) => classKey(x) === k); }
 function toggleWish(c) {
   const k = classKey(c);
@@ -3928,7 +3929,7 @@ if (_gradState.list != null) {
 if (!_isRecord(_gradState.eng)) _gradState.eng = {};
 delete _gradState.sheets;   // drop legacy flat selection → blank start (spec §4)
 function _gradLoad(k, dflt) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? dflt; } catch { return dflt; } }
-function _gradSave(k, v) { _storeWrite(k, v); }
+function _gradSave(k, v) { _storeWrite(k, v); _emitAccountChange(); }
 function _loadGradIndex() {
   return _cachedJson("gradIndex", "data/grad_req/index.json", _validateGradIndex, {
     label: "graduation index", fallback: () => [], log: "error",
@@ -5376,6 +5377,7 @@ function rememberSemesterDates() {
   if ((!start && !end) || (start === official[0] && end === official[1])) delete all[meta.cur];
   else all[meta.cur] = [start, end];
   try { localStorage.setItem(SEM_DATES_KEY, JSON.stringify(all)); } catch { /* private mode */ }
+  _emitAccountChange();
 }
 // classes a calendar export leaves out (no meeting time yet)
 function calendarSkipNote() {
@@ -5820,6 +5822,113 @@ async function loadCodeLinkReview() {
 
 addEventListener("pagehide", flushMeta);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushMeta(); });
+
+const _accountListeners = [];
+let _applyingRemote = false;
+function _emitAccountChange() {
+  if (_applyingRemote) return;
+  for (const fn of _accountListeners) { try { fn(); } catch { /* ignore */ } }
+}
+
+window._accountBridge = {
+  getSnapshot() {
+    const aid = activeId();
+    const sheets = meta.ids.map((id) => ({
+      localId: id,
+      semester: meta.sems[id] || meta.cur || defaultSemester(),
+      name: meta.names[id] || "시간표",
+      classes: id === aid ? timetable.slice() : (liveSheets.get(id) || _readSheet(id)),
+    }));
+    return {
+      sheets,
+      wishlist: wishlist.slice(),
+      gradState: {
+        picks: { ...(_gradState.picks || {}) },
+        list: Array.isArray(_gradState.list) ? _gradState.list.map((e) => ({ ...e })) : null,
+        eng: { ...(_gradState.eng || {}) },
+      },
+      gradGyArea: { ...(_gradAreaOv || {}) },
+      semDates: _typedSemDates(),
+    };
+  },
+  applySnapshot(merged) {
+    _applyingRemote = true;
+    try {
+      // Remove previous sheet keys from storage & memory.
+      for (const oldId of meta.ids) {
+        liveSheets.delete(oldId);
+        try { localStorage.removeItem(_sheetKey(oldId)); } catch { /* ignore */ }
+      }
+      const curSem = meta.cur || defaultSemester();
+      const nextIds = [];
+      const nextNames = {};
+      const nextCounts = {};
+      const nextSems = {};
+      const assignedIds = [];
+      let nextId = Math.max(meta.nextId || 1, 1);
+
+      for (const s of (merged.sheets || [])) {
+        const id = nextId++;
+        const cls = _validateStoredEntries(s.classes, "synced sheet");
+        nextIds.push(id);
+        nextNames[id] = String(s.name || "시간표");
+        nextCounts[id] = cls.length;
+        nextSems[id] = String(s.semester || curSem);
+        _writeSheet(id, cls);
+        assignedIds.push(id);
+      }
+
+      const activeForCur = nextIds.findIndex((id) => nextSems[id] === curSem);
+      meta = {
+        active: activeForCur >= 0 ? activeForCur : (nextIds.length ? 0 : -1),
+        ids: nextIds,
+        names: nextNames,
+        counts: nextCounts,
+        seen: {},
+        nextId,
+        cur: activeForCur >= 0 ? curSem : (nextIds.length ? nextSems[nextIds[0]] : curSem),
+        sems: nextSems,
+      };
+      timetable = meta.active >= 0 ? _loadSheet(activeId()) : [];
+      _saveMetaNow();
+
+      wishlist = _validateStoredEntries(merged.wishlist, "synced wishlist");
+      _storeWrite(WISHLIST_KEY, wishlist);
+
+      const gs = merged.gradState || {};
+      const remappedPicks = {};
+      if (gs.picksByMergedIdx) {
+        for (const [sem, mIdx] of Object.entries(gs.picksByMergedIdx)) {
+          if (assignedIds[mIdx] != null) remappedPicks[sem] = assignedIds[mIdx];
+        }
+      }
+      _gradState = {
+        picks: remappedPicks,
+        list: Array.isArray(gs.list) ? gs.list : null,
+        eng: gs.eng && typeof gs.eng === "object" ? { ...gs.eng } : {},
+      };
+      _storeWrite(GRAD_STATE_KEY, _gradState);
+
+      _gradAreaOv = merged.gradGyArea && typeof merged.gradGyArea === "object" ? { ...merged.gradGyArea } : {};
+      _storeWrite(GRAD_AREA_KEY, _gradAreaOv);
+
+      if (merged.semDates && typeof merged.semDates === "object") {
+        try { localStorage.setItem(SEM_DATES_KEY, JSON.stringify(merged.semDates)); } catch { /* ignore */ }
+      }
+
+      renderSheetsNow();
+      renderTTNow();
+      refreshCardStatesNow();
+      applySemesterDates();
+      if ($(".page.active")?.dataset.page === "grad") renderGrad();
+      return assignedIds;
+    } finally {
+      _applyingRemote = false;
+    }
+  },
+  onLocalChange(fn) { _accountListeners.push(fn); },
+  notify(msg) { notify(msg); },
+};
 
 // loader.js injects the partials and then appends this script, so the DOM is
 // already parsed by now — run init immediately (don't wait for DOMContentLoaded).
