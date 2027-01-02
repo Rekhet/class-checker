@@ -22,14 +22,14 @@ const SEMESTER_LABEL = {
 const ADMIN_TERMS = Object.entries(SEMESTER_LABEL)
   .map(([code, label]) => ({ code, label }));
 const PALETTE = Array.from({ length: 10 }, (_, i) => `var(--course-${i})`);
-// Independent Light PNG export theme (Codex design spec §9.2 — consistent regardless of screen dark mode)
+// Independent Light PNG export theme (Option C Graphite & Teal — consistent regardless of screen dark mode)
 const PNG_THEME = {
-  paper: "#FFFFFF", ink: "#1E2335", muted: "#505B72", faint: "#606B82", meta: "#444E65",
-  grid: "#DCE0EA", halfGrid: "#EEF0F5", conflict: "#A62942", warning: "#884909", removedBg: "#EEF0F6",
-  course: ["#3564AD", "#94600E", "#137369", "#915583", "#536097",
-    "#A24B37", "#467139", "#7854A2", "#136C89", "#965067"],
-  courseBg: ["#DBE3F0", "#ECE2D4", "#D5E6E4", "#EBE0E9", "#E0E2EC",
-    "#EEDFDB", "#DEE5DB", "#E7E0EE", "#D5E5EA", "#ECE0E4"],
+  paper: "#FFFFFF", ink: "#1B1E22", muted: "#4E545C", faint: "#60666F", meta: "#383E46",
+  grid: "#DCDCE0", halfGrid: "#EFEFF2", conflict: "#A62E3E", warning: "#874C0A", removedBg: "#EDEDEF",
+  course: ["#3873AB", "#A26910", "#117970", "#97557F", "#7055AB",
+    "#B35531", "#507932", "#A73F54", "#137598", "#65717F"],
+  courseBg: ["#E2F0FF", "#FFF0C9", "#D8F5ED", "#FAE4F2", "#EFE8FF",
+    "#FFE7D7", "#E8F5D6", "#FFE2E5", "#D9F4FC", "#E8EDF4"],
 };
 
 // Sheets are id-keyed: lightweight metadata (names/counts/order) for ALL sheets,
@@ -2894,6 +2894,7 @@ function paintWeekGrid(meetings, { dayN, startMin, endMin, conflicts = true,
       b.dataset.courseIndex = String(ci);
       b.dataset.courseKey = ck;
       b.style.setProperty("--course", PALETTE[ci]);
+      b.style.setProperty("--course-bg", `var(--course-${ci}-bg)`);
       if (!blocksByKey.has(ck)) blocksByKey.set(ck, []);
       blocksByKey.get(ck).push(b);
       b.style.top = (y(m.a) + 1) + "px";
