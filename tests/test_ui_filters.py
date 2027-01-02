@@ -142,9 +142,12 @@ class UIFiltersRedesignTests(WebTestCase):
             }""")
             self.assertEqual(slot_check, {"overlapMonWed": True, "fitMonWed": False, "fitMonOnly": True})
 
-            # Submit search & verify share link round-trip
+            # Submit search: auto-collapses #advFilters and shows summary, then verify share link round-trip
             page.click("#searchForm button[type=submit]")
             page.wait_for_function("() => /건 검색됨/.test(document.querySelector('#resultCount')?.textContent)")
+            self.assertFalse(page.evaluate("() => document.querySelector('#advFilters').classList.contains('open')"))
+            self.assertEqual(page.get_attribute("#filterToggle", "aria-expanded"), "false")
+            self.assertTrue(page.locator("#filterSummary").is_visible())
             count = page.text_content("#resultCount")
             link = page.evaluate("() => searchHash(lastFilters)")
             self.assertIn("day=0%2C2", link)
