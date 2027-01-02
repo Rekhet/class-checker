@@ -1100,12 +1100,15 @@ html:has(.time-modal[open]) { overflow: hidden; }
 .cm-foot .confirm-ok.danger:hover { filter: brightness(.92); }
 
 /* ===== grad general-ed fine-area pills & checklists ===== */
+.gy-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: middle; }
 .gy-fine {
-  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
+  display: inline-block; padding: 1px 6px; border-radius: 4px;
   font-size: 10.5px; font-weight: 500; color: var(--cp-muted); background: var(--cp-soft);
   vertical-align: middle;
 }
-.gy-fine.legacy-hit { color: var(--cp-accent); background: var(--cp-tint); }
+.gy-fine.era-leg { color: var(--cp-ink); background: var(--cp-soft); }
+.gy-fine.legacy-hit { color: var(--cp-accent); background: var(--cp-tint); font-weight: 600; }
+.gy-fine.era-mod { color: var(--cp-muted); background: transparent; border: 1px solid var(--cp-line); }
 .gy-chk-box { margin: 4px 0 10px 10px; padding-left: 10px; border-left: 2px solid var(--cp-line); }
 .gy-chk-box .chk { padding: 2px 0; }
 .gy-chk-box .grad-note { margin: 3px 0 0; }

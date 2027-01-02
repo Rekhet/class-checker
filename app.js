@@ -574,7 +574,7 @@ function _emptyAreaCodes() {
 }
 function _validateAreaCodes(raw, source = "general-education area codes") {
   _assertJson(_isRecord(raw), source, "expected an object");
-  for (const key of ["codes", "exceptions", "legacy_world", "area_labels"]) {
+  for (const key of ["codes", "exceptions", "legacy_world", "area_labels", "legacy_labels", "modern_labels"]) {
     _assertJson(raw[key] == null || _isRecord(raw[key]), source, `${key} must be an object`);
     if (raw[key]) for (const [name, value] of Object.entries(raw[key]))
       _assertJson(_isString(value), source, `${key}.${name} must be a string`);
@@ -597,6 +597,8 @@ function _validateAreaCodes(raw, source = "general-education area codes") {
     exceptions: raw.exceptions || {},
     legacy_world: raw.legacy_world || {},
     area_labels: raw.area_labels || {},
+    legacy_labels: raw.legacy_labels || {},
+    modern_labels: raw.modern_labels || {},
     english_tiers: raw.english_tiers || {},
     flex_recognition: raw.flex_recognition || {},
     gwonjang: raw.gwonjang_codes || [],
@@ -4638,41 +4640,41 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const suriCount = track.suri_sub ? 1 : (suri.seq || []).length;
   const suriDoneN = track.suri_sub ? (suriDone ? 1 : 0) : (suri.seq || []).filter((x) => takenCodes.has(x.code)).length;
 
-  const majorSelRows = rows.filter((r) => isStat(r.dept) && hasCls(r, "전선"));
-  const majorReqCr = rows.filter((r) => isStat(r.dept) && hasCls(r, "전필")).reduce((s, r) => s + r.credits, 0);
-  const recogRows = rows.filter((r) => isRecog(r));
-  let recogCounted = recogRows;
-  if (track.recog_max_courses != null)   // 과목 수 상한: 학점 높은 순 N과목만 인정(학생 유리)
-    recogCounted = [...recogRows].sort((a, b) => b.credits - a.credits).slice(0, track.recog_max_courses);
-  let recogCr = recogCounted.reduce((s, r) => s + r.credits, 0);
-  if (track.recog_max != null) recogCr = Math.min(recogCr, track.recog_max);   // recog_max 학점 상한 (econ 12 / me 15 / stat 9; 부전공 0)
-  const illegalCr = suriIllegal ? rows.filter((r) => r.sbjt_cd === suri.combined.code).reduce((s, r) => s + r.credits, 0) : 0;
-  const majorCr = majorReqCr + majorSelRows.reduce((s, r) => s + r.credits, 0) + recogCr - illegalCr;
-
-  // 전공선택 has TWO minimums: course count (track.select_min) AND credits.
-  // credit-min = 전공 총 학점 − 전공필수 고정 학점 (e.g. 심화 60 − 15 = 45).
-  const reqBaseCredits = reqBase.reduce((s, c) => s + (c.credits || 0), 0);
-  const suriReqCredits = !hasSuriReq ? 0 : (track.suri_sub
-    ? ((suri.combined && suri.combined.credits) || 3)
-    : (suri.seq || []).reduce((s, x) => s + (x.credits || 3), 0));
   // 전공필수 set is TRACK-DEPENDENT. Prefer spec track.required (explicit list / N-of-M pool);
   // else fall back to catalog-derived set (+수리통계 rule). reqCreditsFixed = 전공필수 고정 학점.
+  // Also collect canonical codes fulfilling explicit required slots (reqMatchedCodes) so
+  // external/cross-dept required courses (e.g. HST 공학개론, CSE 공대공통) are counted ONCE
+  // as 전공필수 and NEVER double-counted into 전공선택 / 타과 인정 전공선택.
   const chkItems = [];
+  const reqMatchedCodes = new Set();
   let reqTotalN, reqDoneN, reqCreditsFixed;
   const tr = track.required;
-  // 전공필수 = 고정 이수(all) + 택N 그룹(groups[] | 단일 pool). 셋 다 합산해 한 전필 바로 집계.
   const fixedAll = (tr && tr.all) || [];
   const groupList = [];
   if (tr && tr.groups) groupList.push(...tr.groups);
   if (tr && tr.choose) groupList.push(...tr.choose);   // 'choose' = 기존 biz 스키마의 택N 그룹(동의어)
   if (tr && tr.pool) groupList.push({ label: tr.label, min_courses: tr.min_courses, min_credits: tr.min_credits, pool: tr.pool });
+  const reqBaseCredits = reqBase.reduce((s, c) => s + (c.credits || 0), 0);
+  const suriReqCredits = !hasSuriReq ? 0 : (track.suri_sub
+    ? ((suri.combined && suri.combined.credits) || 3)
+    : (suri.seq || []).reduce((s, x) => s + (x.credits || 3), 0));
   if (fixedAll.length || groupList.length) {
-    fixedAll.forEach((c) => chkItems.push({ label: c.name, code: c.code, done: takenCodes.has(c.code) }));
+    fixedAll.forEach((c) => {
+      const done = takenCodes.has(c.code);
+      if (done && c.code) reqMatchedCodes.add(canon(c.code));
+      chkItems.push({ label: c.name, code: c.code, done });
+    });
     let gN = 0, gDone = 0, gCred = 0;
     groupList.forEach((g, gi) => {
       const pool = g.pool || [];
       const n = g.min_courses != null ? g.min_courses : pool.length;
-      const doneN = pool.filter((c) => c.code && takenCodes.has(c.code)).length;
+      const matched = pool.filter((c) => c.code && takenCodes.has(c.code));
+      const doneN = matched.length;
+      let picked = 0;
+      for (const c of matched) {
+        const cc = canon(c.code);
+        if (picked < n && !reqMatchedCodes.has(cc)) { reqMatchedCodes.add(cc); picked++; }
+      }
       pool.forEach((c) => chkItems.push({ label: c.name, code: c.code, done: !!(c.code && takenCodes.has(c.code)),
         gkey: "g" + gi, group: g.label || `택${n}`, groupSize: pool.length, groupN: n }));   // gkey = 그룹별 고유키(라벨 없어도 분리)
       gN += n; gDone += Math.min(doneN, n); gCred += (g.min_credits || 0);
@@ -4702,9 +4704,21 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
       reqTotalN = 0; reqDoneN = 0;
     }
   }
-  const selectMinCredits = Math.max(0, track.major_min_credits - reqCreditsFixed);
-  // 수리과학부·컴퓨터공학부 인정과목은 전공선택 '학점'에 포함(과목 수에는 미포함)
+
+  // Partition taken major courses disjointly: 전공필수 (own-dept 전필 + explicit required) vs 전공선택 (own-dept 전선 + 타과 인정 전선)
+  const isReqRow = (r) => (isStat(r.dept) && hasCls(r, "전필")) || reqMatchedCodes.has(canon(r.sbjt_cd));
+  const majorReqCr = rows.filter(isReqRow).reduce((s, r) => s + r.credits, 0);
+  const majorSelRows = rows.filter((r) => isStat(r.dept) && hasCls(r, "전선") && !reqMatchedCodes.has(canon(r.sbjt_cd)));
+  const recogRows = rows.filter((r) => isRecog(r) && !reqMatchedCodes.has(canon(r.sbjt_cd)));
+  let recogCounted = recogRows;
+  if (track.recog_max_courses != null)   // 과목 수 상한: 학점 높은 순 N과목만 인정(학생 유리)
+    recogCounted = [...recogRows].sort((a, b) => b.credits - a.credits).slice(0, track.recog_max_courses);
+  let recogCr = recogCounted.reduce((s, r) => s + r.credits, 0);
+  if (track.recog_max != null) recogCr = Math.min(recogCr, track.recog_max);   // recog_max 학점 상한 (econ 12 / me 15 / stat 9; 부전공 0)
+  const illegalCr = suriIllegal ? rows.filter((r) => r.sbjt_cd === suri.combined.code).reduce((s, r) => s + r.credits, 0) : 0;
   const selectCredits = majorSelRows.reduce((s, r) => s + r.credits, 0) + recogCr;
+  const majorCr = majorReqCr + selectCredits - illegalCr;
+  const selectMinCredits = Math.max(0, track.major_min_credits - reqCreditsFixed);
 
   const gyRows = rows.filter((r) => hasCls(r, "교양"));
   const gyBuckets = (ruleset && ruleset.buckets) || [];
@@ -4712,14 +4726,16 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const flexRecog = (areaCodes && areaCodes.flex_recognition) || {};
   const isLegacyEra = ruleset?.era === "2022" || gyBuckets.some((b) => b.key === "world");
   const areaLabels = (areaCodes && areaCodes.area_labels) || {};
+  const legacyLabels = (areaCodes && areaCodes.legacy_labels) || areaLabels;
+  const modernLabels = (areaCodes && areaCodes.modern_labels) || areaLabels;
   const fineInfo = (sb) => {
     const s = String(sb || "");
-    if (isLegacyEra && areaCodes?.legacy_world?.[s]) {
-      return { fine: areaCodes.legacy_world[s], viaLegacy: true };
-    }
-    const fine = ((areaCodes && areaCodes.exceptions) || {})[s]
+    const baseFine = ((areaCodes && areaCodes.exceptions) || {})[s]
       || ((areaCodes && areaCodes.codes) || {})[s.split(".")[0]] || "";
-    return { fine, viaLegacy: false };
+    if (isLegacyEra && areaCodes?.legacy_world?.[s]) {
+      return { fine: areaCodes.legacy_world[s], baseFine, viaLegacy: true };
+    }
+    return { fine: baseFine, baseFine, viaLegacy: false };
   };
   const fineOf = (sb) => fineInfo(sb).fine;
   const CLAVES_GROUP = {
@@ -4857,7 +4873,8 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
 
   // 3) 교양 (degree tracks only)
   if (track.general && ruleset) {
-    const gen = el("section", { className: "grad-sec" }, el("h3", {}, `교양 · ${ruleset.college || "공통교육과정"}`));
+    const eraTag = isLegacyEra ? " · 2024 이전 입학 기준(학문의 기초/세계/선택교양)" : " · 2025+ 공통교육과정";
+    const gen = el("section", { className: "grad-sec" }, el("h3", {}, `교양 · ${ruleset.college || "공통교육과정"}${eraTag}`));
     const engTiers = (areaCodes && areaCodes.english_tiers) || {};
     const engBasicSet = new Set(engTiers.basic || []);
     const eng1Set = new Set(engTiers.eng1 || []);
@@ -4959,23 +4976,39 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     if (!gyRows.length) gen.append(el("div", { className: "grad-note" }, "선택한 시간표에 교양 강좌가 없습니다."));
     gyRows.forEach((r) => {
       const cur = assign.has(r) ? assign.get(r) : "";
-      const { fine, viaLegacy } = fineInfo(r.sbjt_cd);
-      const fineLabel = areaLabels[fine] || "";
+      const { fine, baseFine, viaLegacy } = fineInfo(r.sbjt_cd);
+      const legLabel = legacyLabels[fine] || areaLabels[fine] || "";
+      const modLabel = modernLabels[baseFine || fine] || areaLabels[baseFine || fine] || "";
+      const primaryLabel = isLegacyEra ? legLabel : modLabel;
       const isKnownElective = !cur && !!fine;
-      const emptyOptLabel = isKnownElective ? `자유선택 (${fineLabel})` : "미분류";
+      const emptyOptLabel = isKnownElective ? `자유선택 (${primaryLabel})` : "미분류";
       const sel = el("select", { className: "gy-area" + (cur || isKnownElective ? "" : " unset"),
         onchange: (e) => { _gradAreaOv[r.sbjt_cd] = e.target.value; _gradSave(GRAD_AREA_KEY, _gradAreaOv); renderGrad(); } },
         el("option", { value: "" }, emptyOptLabel),
         ...gyBuckets.map((b) => el("option", { value: b.key }, b.name)));
       sel.value = cur;
-      const badge = fineLabel
-        ? el("span", {
-            className: "gy-fine" + (viaLegacy ? " legacy-hit" : ""),
-            title: viaLegacy ? "2025 개편 코드를 구 편람 동일 과목명 기준으로 대조함 (학과 최종 확인 권장)" : "",
-          }, viaLegacy ? `${fineLabel} · 구 편람 대조` : fineLabel)
-        : document.createTextNode("");
+      const pills = [];
+      if (isLegacyEra) {
+        if (legLabel) {
+          pills.push(el("span", {
+            className: "gy-fine" + (viaLegacy ? " legacy-hit" : " era-leg"),
+            title: viaLegacy ? "2025 개편 코드를 구 편람 동일 과목명 기준으로 입학 당시 영역에 대조함(학과 최종 확인 권장)" : "입학 당시(2024 이전) 교양 구분",
+          }, `입학기준: ${legLabel}`));
+        }
+        if (modLabel && modLabel !== legLabel) {
+          pills.push(el("span", { className: "gy-fine era-mod", title: "2025+ 공통교육과정 현행 구분" }, `현행: ${modLabel}`));
+        }
+      } else {
+        if (modLabel) {
+          pills.push(el("span", { className: "gy-fine era-mod", title: "2025+ 공통교육과정 현행 구분" }, modLabel));
+        }
+        const isLegacyCode = /^(0\d\d|L0\d{3})\./.test(r.sbjt_cd || "");
+        if (isLegacyCode && legLabel && legLabel !== modLabel) {
+          pills.push(el("span", { className: "gy-fine era-leg", title: "2024 이전 구 코드 구분" }, `구: ${legLabel}`));
+        }
+      }
       gen.append(el("div", { className: "gy-row" },
-        el("span", { className: "gy-name" }, `${r.name} (${r.credits})`, badge), sel));
+        el("span", { className: "gy-name" }, `${r.name} (${r.credits})`, ...(pills.length ? [el("span", { className: "gy-pills" }, ...pills)] : [])), sel));
     });
     sections.push(gen);
   }

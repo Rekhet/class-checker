@@ -176,7 +176,7 @@ class UIFiltersRedesignTests(WebTestCase):
             page.wait_for_selector("#confirmModal:not(.hidden) .confirm-ok")
             page.click("#confirmModal .confirm-ok")
             page.wait_for_selector("#confirmModal", state="hidden")
-            self.assertEqual(page.locator("#ttSheets .tt-sheet.active").count(), 0)
+            page.wait_for_function("() => document.querySelectorAll('#ttSheets .tt-sheet.active').length === 0")
 
             # 2) Grad gyo engine verification: 2024 soc legacy_world (E11.174), 4 areas, PE/seminar/computing not unset, English & writing checklists
             res = page.evaluate("""async () => {
@@ -211,26 +211,46 @@ class UIFiltersRedesignTests(WebTestCase):
               const rIe = _gradAuditBlock(ieSpec, ieSpec.tracks[0], [], [], { type: 'main', major: '산업공학과', year: '2026' }, 0, ieGyo, ac, ce);
               const ieText = rIe.node.textContent;
 
+              // HST: 식품영양학과 인체생리학(352.216) recognized as 전공선택, and 공학개론(400.013) counted ONLY as 전필 (NOT double-counted in 전선!)
+              const hstSpec = await _loadGradSpec('hst.json');
+              const rowsHst = [
+                { name: '기계공학개론', sbjt_cd: '400.013', credits: 3, cls: ['학사', '전선'], dept: '기계공학부', college: '공과대학' },
+                { name: '인체생리학', sbjt_cd: '352.216', credits: 3, cls: ['학사', '전선'], dept: '식품영양학과', college: '생활과학대학' },
+              ];
+              const rHst = _gradAuditBlock(hstSpec, hstSpec.tracks[0], rowsHst, [], { type: 'union', major: '과학기술의학연합전공', year: '2026' }, 0, null, ac, ce);
+              const hstNums = [...rHst.node.querySelectorAll('.gc-num')].map((n) => n.textContent);
+              const hstFold = rHst.node.querySelector('.grad-fold')?.textContent || '';
+
               return {
                 socHas4Areas: socText.includes('1/4영역'),
                 socSciMet: socText.includes('자연과 기술·생명과 환경') && socText.includes('3 / 3학점'),
-                socLegacyBadge: socText.includes('생명과 환경 · 구 편람 대조'),
+                socLegacyDual: socText.includes('입학기준: 학문의 세계 · 생명과 환경') && socText.includes('현행: 지성의 확장 · 지식의 탐구'),
+                socPeDual: socText.includes('입학기준: 선택교양 · 체육') && socText.includes('현행: 지성의 확장 · 예술과 체육(체육)'),
+                socCompDual: socText.includes('입학기준: 학문의 기초 · 컴퓨터와 정보 활용'),
                 socUnsetCount: unsetCount,
                 socNeedsNextEng: socText.includes('다음 단계(대학영어 2·고급영어) 1과목 추가 필요'),
                 humAdvEngOk: humText.includes('고급영어 배치 기준 충족'),
                 humJungOk: humText.includes('제2외국어 중급 이상 1/1과목'),
                 ieHasTalk: ieText.includes('말하기와 토론 (3학점)'),
+                hstNums,
+                hstFoldHasPhysio: hstFold.includes('인체생리학'),
+                hstFoldExcludesIntroEng: !hstFold.includes('기계공학개론'),
               };
             }""")
             self.assertEqual(res, {
                 "socHas4Areas": True,
                 "socSciMet": True,
-                "socLegacyBadge": True,
+                "socLegacyDual": True,
+                "socPeDual": True,
+                "socCompDual": True,
                 "socUnsetCount": 0,
                 "socNeedsNextEng": True,
                 "humAdvEngOk": True,
                 "humJungOk": True,
                 "ieHasTalk": True,
+                "hstNums": ["6 / 39학점", "1 / 3과목", "3 / 21학점"],
+                "hstFoldHasPhysio": True,
+                "hstFoldExcludesIntroEng": True,
             })
 
         self._run(steps, goto=self.base)
