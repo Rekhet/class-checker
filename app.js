@@ -2243,8 +2243,9 @@ function jumpToTimetable() {
       $(".panel.timetable")?.scrollIntoView({ block: "start" });
       $("#activeName")?.focus({ preventScroll: true });
     });
-    window.addEventListener("hashchange", reveal, { once: true });
-    location.hash = "timetable";
+    if (location.hash) history.pushState(null, "", location.pathname + location.search);
+    route();
+    reveal();
     return;
   }
   _searchScrollY = window.scrollY;
@@ -5589,7 +5590,11 @@ function showPage(name) {
   if (name === "grad") renderGrad();     // recompute the audit each view
   window.scrollTo(0, 0);
 }
+let _routedHash = null;
 function route() {
+  if (location.hash === "#timetable")
+    history.replaceState(history.state, "", location.pathname + location.search);
+  _routedHash = location.hash;
   const { route: r, param } = parseHash();
   const page = PAGE_FOR_ROUTE[r] || r || (($$(".page")[0] || {}).dataset?.page);
   // any other route (back button, a pasted link) must not stay covered by an
@@ -5607,10 +5612,22 @@ function setupNav() {
   nav.replaceChildren();
   $$(".page").forEach((p) => {
     if (p.dataset.nav === "false") return;   // legal pages: footer-only, not in top nav
-    const link = el("a", { className: "nav-link", href: "#" + p.dataset.page },
+    const isHome = p.dataset.page === "timetable";
+    const link = el("a", { className: "nav-link", href: isHome ? "./" : "#" + p.dataset.page },
       p.dataset.title || p.dataset.page);
     link.dataset.page = p.dataset.page;
-    link.onclick = (e) => { e.preventDefault(); location.hash = p.dataset.page; };
+    link.onclick = (e) => {
+      e.preventDefault();
+      if (isHome) {
+        if (location.hash) history.pushState(null, "", location.pathname + location.search);
+        route();
+        window.scrollTo(0, 0);
+      } else if (location.hash === "#" + p.dataset.page) {
+        window.scrollTo(0, 0);
+      } else {
+        location.hash = p.dataset.page;
+      }
+    };
     nav.append(link);
   });
   if (window.ResizeObserver) {
@@ -5621,7 +5638,8 @@ function setupNav() {
   window.addEventListener("hashchange", route);
   // back from an open detail drawer (its pushState entry) closes the drawer
   window.addEventListener("popstate", () => {
-    if (detailClass && !history.state?.cpDetail) closeDetail(false);
+    if (detailClass && !history.state?.cpDetail) { closeDetail(false); return; }
+    if (location.hash !== _routedHash) route();
   });
   route();
 }

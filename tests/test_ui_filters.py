@@ -23,11 +23,20 @@ class UIFiltersRedesignTests(WebTestCase):
             for sel in ("#timedOnly", "#emptyOnly", "#seatsOnly"):
                 self.assertTrue(page.locator(sel).is_visible(), f"{sel} should be visible when collapsed")
             self.assertEqual(page.locator("#timedQuick").count(), 0)
-            # Switching to another tab hides topbarMeta; returning restores it
+            # Switching to another tab hides topbarMeta; clicking 시간표 returns cleanly without #timetable and scrolls to top
             page.evaluate("() => { location.hash = 'explore'; }")
             page.wait_for_function("() => document.querySelector('#topbarMeta').hidden === true")
-            page.evaluate("() => { location.hash = 'timetable'; }")
+            page.locator("#topnav .nav-link[data-page='timetable']").click()
             page.wait_for_function("() => document.querySelector('#topbarMeta').hidden === false")
+            self.assertEqual(page.evaluate("() => location.hash"), "")
+            # Clicking 시간표 while scrolled down returns to top without adding #timetable
+            page.evaluate("() => window.scrollTo(0, 300)")
+            page.locator("#topnav .nav-link[data-page='timetable']").click()
+            self.assertEqual(page.evaluate("() => window.scrollY"), 0)
+            self.assertEqual(page.evaluate("() => location.hash"), "")
+            # Visiting bare #timetable strips the hash cleanly
+            page.evaluate("() => { location.hash = 'timetable'; }")
+            page.wait_for_function("() => location.hash === ''")
 
         self._run(steps, goto=self.base)
 
