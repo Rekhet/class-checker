@@ -1,0 +1,110 @@
+{
+  "id": "archart_2023_2024",
+  "major": "고고미술사학과",
+  "college": "인문대학",
+  "batch": [
+    "2023",
+    "2024"
+  ],
+  "track": "단일전공",
+  "source": "https://www.archaeology-arthistory.or.kr/ (고고학전공·미술사학전공 학부 교과과정 및 졸업요건) + 인문대학 공통교육과정. | 2023·2024 batch: OLD 공통교육과정(hum_2022), 전공은 2026과 동일.",
+  "total_credits": 130,
+  "general": "hum_2022",
+  "major_min_credits": 60,
+  "major_double_credits": 39,
+  "minor_credits": 21,
+  "english_min_courses": 3,
+  "major_select_match": {
+    "departments": [
+      "고고미술사학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_known": [
+    {
+      "name": "고고학연구의 기초",
+      "code": "100.158"
+    },
+    {
+      "name": "고고학사",
+      "code": "116.204"
+    },
+    {
+      "name": "고고학방법론",
+      "code": "116.430A"
+    },
+    {
+      "name": "고고학연습",
+      "code": "116.414B"
+    },
+    {
+      "name": "한국의 미술문화",
+      "code": "100.159"
+    },
+    {
+      "name": "미술사와 시각문화",
+      "code": "100.160"
+    },
+    {
+      "name": "미술사연습",
+      "code": "116.420A"
+    },
+    {
+      "name": "미술사연구이론",
+      "code": "116.427A"
+    }
+  ],
+  "tracks": [
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 15,
+      "recog_max_courses": 5
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 12,
+      "recog_max_courses": 4
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 12,
+      "recog_max_courses": 4
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 6,
+      "recog_max_courses": 2
+    }
+  ],
+  "notes": [
+    "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = hum_2022(36학점, 구 공통교육과정).",
+    "고고미술사학과는 2학년 진입 시 고고학전공·미술사학전공으로 분기하나 카탈로그 개설학과('고고미술사학과')를 공유함. 세부전공 간 전필이 다르므로 개별 과목 게이팅(required.all) 대신 카탈로그 전필 기준 required_credits=6을 두고 양 전공 필수과목을 참고 목록(ref)으로 표시.",
+    "고고학전공 필수: 고고학연구의 기초(100.158)·고고학사(116.204, 카탈로그 전필)·고고학방법론(116.430A, 카탈로그 전필) + 졸업요건 고고학연습(116.414B) 및 졸업논문. (08학번 이후 구 규정상 '고고학의 세계' 포함 12학점 표기 존재 — 학번별 내규 확인 필요.)",
+    "미술사학전공 필수(9학점): 한국의 미술문화(100.159)·미술사와 시각문화(100.160)·미술사연습(116.420A, 부전공 제외)·미술사연구이론(116.427A) 중 9학점 이상(카탈로그 분류는 모두 전선) + 미술사연습 이수 및 졸업논문.",
+    "⚠ 부전공: 인문대 표준 21학점 적용(단, 고고미술사학과 사이트에 고고학 부전공 24학점 안내 병존 — 세부전공별 부전공 학점은 학과 사무실 확인 필요).",
+    "타학과 전공선택 인정: 주전공 심화 최대 5과목(15학점), 주전공(다전공)·복수전공 최대 4과목(12학점), 부전공 최대 2과목(6학점). 지정 타학과 교과목 목록(역사·종교·인류·지리 등) 전문 미수집으로 external_recognition 미인코딩(직접 확인 필요).",
+    "외국어진행강좌 ≥3과목, 제2외국어 9학점(중급 1과목 이상 포함, 교양 측). 복수전공(타단대) 소그룹고전원전읽기·제2외국어·외국어진행강좌 의무 적용."
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "id": "edufusion_2026",
+  "major": "융합학습과학전공",
+  "college": "사범대학",
+  "batch": ["2023", "2024", "2025", "2026"],
+  "track": "단일전공",
+  "source": "https://edu.snu.ac.kr/ (사범대학 융합학습과학전공 이수규정·교과과정, 2026-1 신설) + 사범대학 공통교육과정(edu_fusion_2025)",
+  "total_credits": 130,
+  "general": "edu_fusion_2025",
+  "major_min_credits": 60,
+  "major_double_credits": 39,
+  "minor_credits": 21,
+  "english_min_courses": 3,
+  "major_required_match": {
+    "departments": ["융합학습과학전공"],
+    "classifications": ["전필"]
+  },
+  "major_select_match": {
+    "departments": ["융합학습과학전공"],
+    "classifications": ["전선"]
+  },
+  "major_required_known": [
+    { "name": "학습과학기초", "code": "M3762.000200", "credits": 3 },
+    { "name": "인간 발달과 전인적 성장", "code": "M3762.000300", "credits": 3 },
+    { "name": "융합학습과학 인턴십", "code": "M3762.003200", "credits": 3 }
+  ],
+  "tracks": [
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          { "name": "학습과학기초", "code": "M3762.000200", "credits": 3 },
+          { "name": "인간 발달과 전인적 성장", "code": "M3762.000300", "credits": 3 },
+          { "name": "융합학습과학 인턴십", "code": "M3762.003200", "credits": 3 }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          { "name": "학습과학기초", "code": "M3762.000200", "credits": 3 },
+          { "name": "인간 발달과 전인적 성장", "code": "M3762.000300", "credits": 3 },
+          { "name": "융합학습과학 인턴십", "code": "M3762.003200", "credits": 3 }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          { "name": "학습과학기초", "code": "M3762.000200", "credits": 3 },
+          { "name": "인간 발달과 전인적 성장", "code": "M3762.000300", "credits": 3 },
+          { "name": "융합학습과학 인턴십", "code": "M3762.003200", "credits": 3 }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          { "name": "학습과학기초", "code": "M3762.000200", "credits": 3 },
+          { "name": "인간 발달과 전인적 성장", "code": "M3762.000300", "credits": 3 },
+          { "name": "융합학습과학 인턴십", "code": "M3762.003200", "credits": 3 }
+        ]
+      }
+    }
+  ],
+  "notes": [
+    "2026학년도 1학기 신설 사범대학 전과(전입)·다전공 전공(입학 시 신입생 선발 없음). 총 졸업 130학점 이상, 전체·전공 평점평균 각 2.0 이상.",
+    "공통교육과정 36학점(edu_fusion_2025): 입학년도와 무관하게 2026학년도 전입생(2·3·4학년)부터 적용(글쓰기와 말하기 4·외국어 6·수과컴 6·지성의 열쇠 9/3영역↑·베리타스 3·예술과 체육 2).",
+    "전공 이수 학점: 주전공(단일전공) 60학점(전필 9 + 전선 51) / 다전공(복수전공·다전공 병행) 39학점(전필 9 + 전선 30) / 부전공 21학점(전필 9 + 전선 12). 3개 영역(교육원리와 실천·학습심리와 뇌과학·AI와 교육데이터)으로 교과과정 운영.",
+    "전공필수(3과목 9학점, 전 트랙 공통): 학습과학기초(M3762.000200), 인간 발달과 전인적 성장(M3762.000300), 융합학습과학 인턴십(M3762.003200). 2023-2~2025-2 기간 중 구 학습과학 연계전공 인정 교과목(예: 교육학과 M1831.005400 학습과학기초 등) 이수자는 교과목 정정 절차를 통해 인정 가능.",
+    "교원자격 미부여(교직 이수 불필요). 전과(전입) 후 재전과 불가, 사범대학 내 타 학과 복수전공 불가(타 단과대학 전공 복수전공은 가능).",
+    "타 학과 전공학점은 원칙적으로 불인정(융합학습과학 관련 과목은 전공운영위원회 심의를 통해 예외 인정). 졸업논문 제출 및 합격 필수(부전공은 졸업논문 면제).",
+    "외국어진행강좌: 융합학습과학전공 별도 수치 미공시 → 사범대 baseline 3과목(전공 1 포함) 적용(정확한 기준은 전공 사무실 확인 권장)."
+  ]
+}

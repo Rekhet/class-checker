@@ -1,0 +1,156 @@
+{
+  "id": "french_2026",
+  "major": "불어불문학과",
+  "college": "인문대학",
+  "batch": [
+    "2025",
+    "2026"
+  ],
+  "track": "단일전공",
+  "source": "https://www.snufrance.com/ (불어불문학과 학부 이수규정·다전공 안내) + 2026~2027 개편 교과과정 + 인문대학 공통교육과정(hum_2025).",
+  "total_credits": 130,
+  "general": "hum_2025",
+  "major_min_credits": 60,
+  "major_double_credits": 39,
+  "minor_credits": 21,
+  "english_min_courses": 3,
+  "major_select_match": {
+    "departments": [
+      "불어불문학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_known": [
+    {
+      "name": "프랑스어의 구조와 의미",
+      "code": "M1239.000900"
+    },
+    {
+      "name": "프랑스텍스트분석 입문",
+      "code": "M1239.001000"
+    },
+    {
+      "name": "프랑스텍스트분석 심화",
+      "code": "M1239.001300"
+    }
+  ],
+  "tracks": [
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          {
+            "name": "프랑스어의 구조와 의미",
+            "code": "M1239.000900",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 입문",
+            "code": "M1239.001000",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 심화",
+            "code": "M1239.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 42,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          {
+            "name": "프랑스어의 구조와 의미",
+            "code": "M1239.000900",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 입문",
+            "code": "M1239.001000",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 심화",
+            "code": "M1239.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          {
+            "name": "프랑스어의 구조와 의미",
+            "code": "M1239.000900",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 입문",
+            "code": "M1239.001000",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 심화",
+            "code": "M1239.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 9,
+      "required": {
+        "all": [
+          {
+            "name": "프랑스어의 구조와 의미",
+            "code": "M1239.000900",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 입문",
+            "code": "M1239.001000",
+            "credits": 3
+          },
+          {
+            "name": "프랑스텍스트분석 심화",
+            "code": "M1239.001300",
+            "credits": 3
+          }
+        ]
+      }
+    }
+  ],
+  "notes": [
+    "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = hum_2025 어댑터(36학점).",
+    "트랙 학점(snufrance.com 확인): 단일전공(심화) 60 / 타전공 병행 주전공 42(인문대 어문계열 예외) / 복수전공 39 / 부전공 21.",
+    "전공필수(9학점, 주전공·복수·부전공 공통): 2026 교육과정 개편 전필 3과목 = 프랑스어의 구조와 의미(M1239.000900)·프랑스텍스트분석 입문(M1239.001000)·프랑스텍스트분석 심화(M1239.001300). 2025학번 이전 선이수자의 구 전필(104.228A 프랑스어문법과 작문·104.305 프랑스어학개론 2·104.316A 프랑스문학개론 1) 대체 인정 경과조치는 학과 사무실 확인 필요.",
+    "외국어진행강좌 ≥3과목(불어불문학과 전공 프랑스어 연습 1 M1239.000800 또는 프랑스어 연습 2 M1239.001100 중 최소 1과목 포함). 제2외국어 9학점은 교양(hum_2025) 측; 타단대 복수전공생은 프랑스어 외 제2외국어 1과목 C- 이상 + 소그룹고전원전읽기 1과목 필수.",
+    "졸업요건: 졸업논문작성법 세미나 이수 및 졸업논문 발표·제출(DELF 등 공인어학성적 내규 변동 여부는 학과 공지 확인 필요)."
+  ]
+}

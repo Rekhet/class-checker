@@ -1,0 +1,128 @@
+{
+  "id": "anthro_2026",
+  "major": "인류학과",
+  "college": "사회과학대학",
+  "batch": [
+    "2025",
+    "2026"
+  ],
+  "track": "단일전공",
+  "source": "https://www.anthropology.or.kr/ (인류학과 학부 교과과정·이수요건) + 사회과학대학 공통교육과정 + 2020~2027 카탈로그 교차검증.",
+  "total_credits": 130,
+  "general": "soc_2025",
+  "major_min_credits": 60,
+  "major_double_credits": 39,
+  "minor_credits": 21,
+  "english_min_courses": 1,
+  "major_select_match": {
+    "departments": [
+      "인류학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "external_recognition": {
+    "any_dept": true,
+    "approval_max_credits": 9,
+    "note": "인류학과 개설 전공 ≥30학점 조건 하에 타학과 개설 전공과목 최대 9학점 인정 (지정 목록 미게시 → any_dept=true + recog_max=9; 학과 승인 여부 확인 필요)."
+  },
+  "major_required_known": [
+    {
+      "name": "인류학사",
+      "code": "206.224"
+    },
+    {
+      "name": "인류학연구방법실습",
+      "code": "206.322A"
+    }
+  ],
+  "tracks": [
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 9,
+      "required": {
+        "all": [
+          {
+            "name": "인류학사",
+            "code": "206.224",
+            "credits": 3
+          },
+          {
+            "name": "인류학연구방법실습",
+            "code": "206.322A",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 9,
+      "required": {
+        "all": [
+          {
+            "name": "인류학사",
+            "code": "206.224",
+            "credits": 3
+          },
+          {
+            "name": "인류학연구방법실습",
+            "code": "206.322A",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 9,
+      "required": {
+        "all": [
+          {
+            "name": "인류학사",
+            "code": "206.224",
+            "credits": 3
+          },
+          {
+            "name": "인류학연구방법실습",
+            "code": "206.322A",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 6,
+      "recog_max": 0
+    }
+  ],
+  "notes": [
+    "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = soc_2025(36학점).",
+    "트랙 학점: 심화전공(단일) 60 / 주전공(다전공)·복수전공 39(이 중 인류학과 개설 전공 ≥30학점) / 부전공 21.",
+    "전공필수(6학점): 인류학사(206.224)·인류학연구방법실습(206.322A) — 카탈로그 2020~2027 전필 일치. 카탈로그상 인류학과 전필에 포함된 일본학 입문(M3236.000100)은 연계전공 일본학 교차개설 과목이므로 major_required_match 미사용(curated).",
+    "내규 필수 참고: 인류학의 이해(200.108, 카탈로그 전선; 인류학개론 대체 인정)는 학과 내규상 필수 권장 과목이나 대체 경로 존재로 자동 게이팅 제외(직접 확인 필요). 부전공 전필(인류학연구방법실습 면제 여부 등)은 공식 사이트 미게시로 오탈락 방지를 위해 required.all 대신 참고 표시(ref).",
+    "타학과 전공 인정: 최대 9학점까지 인정(인류학과 개설 ≥30학점 충족 전제). 부전공 타학과 인정 여부는 미검증으로 recog_max=0 적용.",
+    "외국어진행강좌: 인류학과 자체 내국인 강제 과목수 미게시 — 사회과학대학 시스템 baseline 1과목 적용. 졸업논문(또는 현지조사보고서) 제출 필수."
+  ]
+}
