@@ -158,7 +158,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 @media (forced-colors: active) { .tt-cols input[type=checkbox] { appearance: auto; } }
 
 .adv { overflow: hidden; max-height: 0; opacity: 0; transition: max-height .24s ease, opacity .18s ease; }
-.adv.open { max-height: none; opacity: 1; }
+.adv.open { max-height: none; opacity: 1; overflow: visible; }
 .adv :focus-visible { outline-offset: -2px; }
 .adv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px;
   padding: 10px 0 14px; }
@@ -500,15 +500,36 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ===== responsive ===== */
 @media (min-width: 1041px) {
-  /* The list fills the remaining height. The rail can scroll when filters are taller. */
-  .panel.search { position: sticky; top: calc(var(--bar-height) + 20px);
-    display: flex; flex-direction: column; max-height: calc(100dvh - var(--bar-height) - 40px); overflow: auto; }
+  /* Fixed-height two-column desktop workspace: neither search nor timetable jumps in height */
+  .tt-wrap { padding: 16px var(--gutter) 20px; }
+  .tt-cols {
+    --workspace-h: clamp(580px, calc(100dvh - var(--bar-height) - 36px), 940px);
+    align-items: stretch;
+  }
+  .panel.search, .panel.timetable {
+    height: var(--workspace-h); max-height: var(--workspace-h);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .panel.search { position: sticky; top: calc(var(--bar-height) + 16px); }
   #searchForm, .result-bar { flex: none; }
-  #resultsPane { display: flex; flex-direction: column; min-height: 0; }
-  #resultsPane > :not(.results) { flex: none; }
-  .results { max-height: none; }
-  .panel.search:has(.adv.open) #resultsPane { flex: none; max-height: calc(100dvh - var(--bar-height) - 140px); }
-  .results:has(.rcard) { min-height: min(240px, 40vh); }
+  #searchForm:has(.adv.open) {
+    max-height: 66%; overflow-y: auto; overscroll-behavior: contain; align-content: start;
+    border-bottom: 1px solid var(--cp-line); padding-bottom: 12px;
+  }
+  #searchForm:has(.adv.open) .primary {
+    position: sticky; bottom: 0; z-index: 2;
+    box-shadow: 0 -8px 12px var(--cp-paper), 0 12px 0 var(--cp-paper);
+  }
+  #resultsPane, #wishPane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #resultsPane > :not(.results), #wishPane > :not(.wish-panel) { flex: none; }
+  .results, .wish-panel { flex: 1; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; }
+  .wish-panel { border-bottom: none; }
+  .panel.timetable { padding-bottom: 0; }
+  .panel.timetable > .tt-sheets, .panel.timetable > .tt-head { flex: none; }
+  .tt-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: var(--inset);
+  }
 }
 @media (max-width: 1140px) {
   .topbar { gap: 6px; }

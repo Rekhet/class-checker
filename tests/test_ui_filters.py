@@ -38,6 +38,25 @@ class UIFiltersRedesignTests(WebTestCase):
             page.evaluate("() => { location.hash = 'timetable'; }")
             page.wait_for_function("() => location.hash === ''")
 
+            # Desktop fixed-height frame: search & timetable match heights and stay fixed across search/filter/add
+            page.set_viewport_size({"width": 1366, "height": 860})
+            h0 = page.evaluate("""() => ({
+              s: Math.round(document.querySelector('.panel.search').getBoundingClientRect().height),
+              t: Math.round(document.querySelector('.panel.timetable').getBoundingClientRect().height),
+            })""")
+            self.assertEqual(h0["s"], h0["t"])
+            page.fill("#name", "수학")
+            page.click("#searchForm button[type=submit]")
+            page.wait_for_function("() => document.querySelectorAll('#results > li').length > 2")
+            page.locator("#results > li").first.locator(".radd").click()
+            page.click("#filterToggle")
+            page.wait_for_function("() => getComputedStyle(document.querySelector('#advFilters')).maxHeight === 'none'")
+            h1 = page.evaluate("""() => ({
+              s: Math.round(document.querySelector('.panel.search').getBoundingClientRect().height),
+              t: Math.round(document.querySelector('.panel.timetable').getBoundingClientRect().height),
+            })""")
+            self.assertEqual(h1, h0)
+
         self._run(steps, goto=self.base)
 
     def test_chip_orders_levels_grades_and_grading(self) -> None:

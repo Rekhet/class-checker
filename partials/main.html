@@ -81,41 +81,43 @@
         </div>
       </div>
 
-      <div id="ttNotice" class="tt-notice hidden"></div>
-      <div id="ttGrid"></div>
-      <div id="ttTBA" class="tt-tba"></div>
-      <div id="ttList" class="tt-list"></div>
+      <div class="tt-scroll">
+        <div id="ttNotice" class="tt-notice hidden"></div>
+        <div id="ttGrid"></div>
+        <div id="ttTBA" class="tt-tba"></div>
+        <div id="ttList" class="tt-list"></div>
 
-      <div class="tt-manual">
-        <button type="button" id="ttAddManual" class="ghost" aria-controls="manualForm" aria-expanded="false">+ 강좌 직접 추가</button>
-        <form id="manualForm" class="manual-form hidden">
-          <input type="text" id="mName" placeholder="강좌명" aria-label="직접 추가 강좌명" required>
-          <input type="text" id="mProf" placeholder="교수 (선택)" aria-label="직접 추가 교수">
-          <input type="number" id="mCredits" min="0" step="1" placeholder="학점" aria-label="직접 추가 학점" class="m-credits">
-          <select id="mDay" aria-label="직접 추가 요일"></select>
-          <input type="time" id="mStart" aria-label="직접 추가 시작 시간">
-          <input type="time" id="mEnd" aria-label="직접 추가 종료 시간">
-          <button type="submit" class="primary">추가</button>
-          <p id="manualError" class="scope-note" role="alert"></p>
-        </form>
-      </div>
+        <div class="tt-manual">
+          <button type="button" id="ttAddManual" class="ghost" aria-controls="manualForm" aria-expanded="false">+ 강좌 직접 추가</button>
+          <form id="manualForm" class="manual-form hidden">
+            <input type="text" id="mName" placeholder="강좌명" aria-label="직접 추가 강좌명" required>
+            <input type="text" id="mProf" placeholder="교수 (선택)" aria-label="직접 추가 교수">
+            <input type="number" id="mCredits" min="0" step="1" placeholder="학점" aria-label="직접 추가 학점" class="m-credits">
+            <select id="mDay" aria-label="직접 추가 요일"></select>
+            <input type="time" id="mStart" aria-label="직접 추가 시작 시간">
+            <input type="time" id="mEnd" aria-label="직접 추가 종료 시간">
+            <button type="submit" class="primary">추가</button>
+            <p id="manualError" class="scope-note" role="alert"></p>
+          </form>
+        </div>
 
-      <div class="tt-tools">
-        <div class="tt-files" role="group" aria-label="시간표 파일">
-          <strong>파일</strong>
-          <button type="button" id="ttPng" class="ghost">PNG 저장</button>
-          <button type="button" id="ttExport" class="ghost">JSON 내보내기</button>
-          <button type="button" id="ttImport" class="ghost">JSON 가져오기</button>
-          <input type="file" id="ttImportFile" accept="application/json,.json" hidden>
+        <div class="tt-tools">
+          <div class="tt-files" role="group" aria-label="시간표 파일">
+            <strong>파일</strong>
+            <button type="button" id="ttPng" class="ghost">PNG 저장</button>
+            <button type="button" id="ttExport" class="ghost">JSON 내보내기</button>
+            <button type="button" id="ttImport" class="ghost">JSON 가져오기</button>
+            <input type="file" id="ttImportFile" accept="application/json,.json" hidden>
+          </div>
+          <div class="tt-ics" role="group" aria-label="캘린더에 추가">
+            <strong>캘린더</strong>
+            <label>시작 <input type="date" id="icsStart"></label>
+            <label>종료 <input type="date" id="icsEnd"></label>
+            <button type="button" id="ttIcs" class="ghost">ICS 저장</button>
+            <button type="button" id="ttGcal" class="ghost">Google Calendar</button>
+          </div>
+          <p id="calendarNotice" class="scope-note" role="status"></p>
         </div>
-        <div class="tt-ics" role="group" aria-label="캘린더에 추가">
-          <strong>캘린더</strong>
-          <label>시작 <input type="date" id="icsStart"></label>
-          <label>종료 <input type="date" id="icsEnd"></label>
-          <button type="button" id="ttIcs" class="ghost">ICS 저장</button>
-          <button type="button" id="ttGcal" class="ghost">Google Calendar</button>
-        </div>
-        <p id="calendarNotice" class="scope-note" role="status"></p>
       </div>
     </section>
 

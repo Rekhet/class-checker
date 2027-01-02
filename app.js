@@ -1682,10 +1682,10 @@ async function doSearch(e) {
   updateScope();
   updateFilterPending();
   updateTermState(lastFilters);
-  if (e && $("#advFilters").classList.contains("open")) {
-    const bar = $(".result-bar");
-    if (stackedLayout()) bar.scrollIntoView({ block: "start" });
-    else $(".panel.search").scrollTop = bar.offsetTop;
+  if (e) {
+    if ($("#results")) $("#results").scrollTop = 0;
+    if ($("#advFilters").classList.contains("open") && stackedLayout())
+      $(".result-bar")?.scrollIntoView({ block: "start" });
   }
 }
 // one line about an upcoming term's data: how much of the timetable is published
