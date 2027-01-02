@@ -1,20 +1,32 @@
 "use strict";
-// Minimal Supabase Auth (Google OAuth PKCE) + PostgREST RLS account sync.
+// Hardened Supabase Auth (Google OAuth PKCE) + PostgREST RLS account sync.
 // Zero external CDN dependencies; opt-in via window.ACCOUNT_SYNC.enabled.
 (function () {
   const SESSION_KEY = "snu_account_session_v1";
-  const LINKS_KEY = "snu_account_links_v1";      // { localId: remoteUuid }
+  const LINKS_KEY = "snu_account_links_v1";       // { localId: remoteUuid }
+  const DELETED_KEY = "snu_account_deleted_v1";   // [remoteUuid, ...] explicit tombstones
   const PKCE_KEY = "snu_account_pkce_v1";
   const SYNC_DEBOUNCE_MS = 1500;
   const FETCH_TIMEOUT_MS = 12000;
+  const PKCE_TTL_MS = 10 * 60 * 1000;
+  const MAX_SYNC_SHEETS = 40;
+  const DELETE_CHUNK_SIZE = 50;
+  const MAX_RETRIES = 5;
+  const RETRY_BASE_MS = 2000;
+  const RETRY_MAX_MS = 60000;
 
   let _cfg = null;
   let _session = null;           // { access_token, refresh_token, expires_at, user:{id,email,name} }
   let _links = {};               // { [localId]: remoteUuid }
+  let _deletedIds = [];          // remote UUIDs explicitly deleted on this device
   let _syncTimer = null;
   let _syncing = false;
   let _dirty = false;
+  let _retryCount = 0;
+  let _capWarned = false;
+  let _lastPushedSig = "";
   let _lastStatus = "";          // "", "syncing", "synced", "offline", "error"
+  let _refreshPromise = null;
 
   function _readConfig() {
     const raw = window.ACCOUNT_SYNC;
@@ -38,6 +50,14 @@
     } catch { /* private mode / quota */ }
   }
 
+  function _loadDeletedIds() {
+    const raw = _loadJson(localStorage, DELETED_KEY, []);
+    return Array.isArray(raw) ? [...new Set(raw.filter((x) => typeof x === "string" && x.length > 0))] : [];
+  }
+  function _saveDeletedIds() {
+    _saveJson(localStorage, DELETED_KEY, _deletedIds.length ? _deletedIds : null);
+  }
+
   function _uuid() {
     if (crypto?.randomUUID) return crypto.randomUUID();
     const b = new Uint8Array(16);
@@ -55,6 +75,7 @@
   }
 
   async function _pkcePair() {
+    if (!crypto?.subtle?.digest) throw new Error("WebCrypto unavailable");
     const raw = new Uint8Array(32);
     crypto.getRandomValues(raw);
     const verifier = _base64Url(raw);
@@ -73,8 +94,10 @@
   }
 
   function _parseSession(raw) {
-    if (!raw || typeof raw !== "object" || typeof raw.access_token !== "string") return null;
+    if (!raw || typeof raw !== "object" || typeof raw.access_token !== "string" || !raw.access_token) return null;
     const user = raw.user && typeof raw.user === "object" ? raw.user : {};
+    const uid = String(user.id || "").trim();
+    if (!uid) return null;
     const expiresAt = typeof raw.expires_at === "number"
       ? raw.expires_at
       : Math.floor(Date.now() / 1000) + (Number(raw.expires_in) || 3600);
@@ -83,18 +106,27 @@
       refresh_token: typeof raw.refresh_token === "string" ? raw.refresh_token : "",
       expires_at: expiresAt,
       user: {
-        id: String(user.id || ""),
+        id: uid,
         email: String(user.email || ""),
         name: String(user.user_metadata?.full_name || user.user_metadata?.name || user.email || ""),
       },
     };
   }
 
-  async function _ensureToken() {
-    if (!_cfg || !_session) return null;
+  async function _doRefreshUnderLock() {
+    // Re-read storage inside the cross-tab lock: another tab may have just rotated the token.
+    const latest = _parseSession(_loadJson(localStorage, SESSION_KEY, null));
     const now = Math.floor(Date.now() / 1000);
-    if (_session.expires_at - 60 > now) return _session.access_token;
-    if (!_session.refresh_token) return _session.access_token;
+    if (latest && latest.expires_at - 60 > now) {
+      _session = latest;
+      return _session.access_token;
+    }
+    if (latest) _session = latest;
+    if (!_session) return null;
+    if (!_session.refresh_token) {
+      _clearSession(true, "로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
+      return null;
+    }
     const r = await _fetchWithTimeout(`${_cfg.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
       method: "POST",
       headers: { apikey: _cfg.publishableKey, "Content-Type": "application/json" },
@@ -102,10 +134,12 @@
     });
     if (!r.ok) {
       if (r.status === 400 || r.status === 401) {
-        _clearSession(false);
+        _clearSession(true, "로그인 세션이 만료되었습니다. 다시 로그인해 주세요.");
         return null;
       }
-      throw new Error(`token refresh HTTP ${r.status}`);
+      const err = new Error(`token refresh HTTP ${r.status}`);
+      err.status = r.status;
+      throw err;
     }
     const parsed = _parseSession(await r.json());
     if (!parsed) throw new Error("invalid refreshed session");
@@ -114,9 +148,26 @@
     return _session.access_token;
   }
 
+  async function _ensureToken() {
+    if (!_cfg || !_session) return null;
+    const now = Math.floor(Date.now() / 1000);
+    if (_session.expires_at - 60 > now) return _session.access_token;
+    if (!_refreshPromise) {
+      const run = () => (navigator?.locks?.request
+        ? navigator.locks.request("snu_account_refresh_v1", _doRefreshUnderLock)
+        : _doRefreshUnderLock());
+      _refreshPromise = run().finally(() => { _refreshPromise = null; });
+    }
+    return _refreshPromise;
+  }
+
   async function _rest(path, { method = "GET", body, prefer } = {}) {
     const token = await _ensureToken();
-    if (!token) throw new Error("not signed in");
+    if (!token) {
+      const err = new Error("not signed in");
+      err.status = 401;
+      throw err;
+    }
     const headers = {
       apikey: _cfg.publishableKey,
       Authorization: `Bearer ${token}`,
@@ -128,7 +179,18 @@
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (!r.ok) throw new Error(`rest ${method} ${path} HTTP ${r.status}`);
+    if (!r.ok) {
+      let code = "";
+      try {
+        const txt = await r.text();
+        const j = txt ? JSON.parse(txt) : null;
+        if (j && typeof j.code === "string") code = j.code;
+      } catch { /* ignore body parse failure */ }
+      const err = new Error(`rest ${method} ${path} HTTP ${r.status}`);
+      err.status = r.status;
+      err.code = code;
+      throw err;
+    }
     if (r.status === 204) return null;
     const txt = await r.text();
     return txt ? JSON.parse(txt) : null;
@@ -153,18 +215,23 @@
     usedNames.add(cand);
     return cand;
   }
+  function _hasRealGradList(arr) {
+    return Array.isArray(arr) && arr.some((e) => e && typeof e === "object" && String(e.major || "").trim());
+  }
 
   /**
    * Merge local sheets and remote sheets per semester:
-   * - Linked sheets (matching remoteId) keep local edits if dirty or remote if fresh
-   *   (on initial login merge: if content differs, keep remote AND keep local with "(기기)").
+   * - Explicitly tombstoned remote UUIDs are excluded so offline deletions never resurrect.
+   * - Linked sheets (matching remoteId) reuse directly when identical; if diverged while
+   *   signed out, keep remote AND preserve local non-empty copy with " (기기)".
    * - Identical-content unlinked sheets in the same semester link instead of duplicating.
    * - Unmatched local sheets with >=1 class (or empty sheet if remote has none for that
    *   semester) are appended; name collisions within the semester get " (기기)".
    */
-  function mergeAccountState(localSnap, remoteSheets, remoteProfile, linksMap = {}) {
+  function mergeAccountState(localSnap, remoteSheets, remoteProfile, linksMap = {}, deletedIds = []) {
     const localSheets = Array.isArray(localSnap?.sheets) ? localSnap.sheets : [];
     const rSheets = Array.isArray(remoteSheets) ? remoteSheets : [];
+    const deletedSet = new Set(Array.isArray(deletedIds) ? deletedIds : []);
 
     const merged = [];
     const usedNamesBySem = new Map();      // sem -> Set<name>
@@ -177,8 +244,9 @@
       return usedNamesBySem.get(sem);
     };
 
-    // 1) Seed all remote sheets (preserving their names and remote UUIDs).
+    // 1) Seed all non-tombstoned remote sheets (preserving their names and remote UUIDs).
     for (const rs of rSheets) {
+      if (!rs || deletedSet.has(String(rs.id))) continue;
       const sem = String(rs.semester || "");
       if (!sem) continue;
       const classes = Array.isArray(rs.classes) ? rs.classes : [];
@@ -203,12 +271,10 @@
 
       if (linkedRemoteId && remoteById.has(linkedRemoteId)) {
         const idx = remoteById.get(linkedRemoteId);
-        // Same linked sheet & identical content -> reuse directly.
         if (_sheetContentSig(merged[idx].semester, merged[idx].classes) === sig) {
           oldLocalIdToMergedIdx.set(ls.localId, idx);
           continue;
         }
-        // Linked sheet diverged while signed out: keep remote AND preserve local copy with "(기기)".
         if (classes.length > 0) {
           const newIdx = merged.length;
           merged.push({
@@ -224,13 +290,11 @@
         continue;
       }
 
-      // Unlinked sheet with exact same content as an existing remote sheet -> link without duplicating.
       if (classes.length > 0 && remoteBySig.has(sig)) {
         oldLocalIdToMergedIdx.set(ls.localId, remoteBySig.get(sig));
         continue;
       }
 
-      // Skip default empty local sheet if remote already has sheets for that semester.
       if (classes.length === 0 && (remoteCountBySem.get(sem) || 0) > 0) continue;
 
       const newIdx = merged.length;
@@ -260,10 +324,11 @@
     // 4) Graduation state & semester dates union.
     const rpGrad = (remoteProfile?.grad_state && typeof remoteProfile.grad_state === "object") ? remoteProfile.grad_state : {};
     const lpGrad = (localSnap?.gradState && typeof localSnap.gradState === "object") ? localSnap.gradState : {};
-    const list = (Array.isArray(lpGrad.list) && lpGrad.list.length)
+    const list = _hasRealGradList(lpGrad.list)
       ? lpGrad.list
-      : (Array.isArray(rpGrad.list) ? rpGrad.list : null);
+      : (_hasRealGradList(rpGrad.list) ? rpGrad.list : null);
     const eng = { ...(rpGrad.eng || {}), ...(lpGrad.eng || {}) };
+    const tepsExempt = { ...(rpGrad.tepsExempt || {}), ...(lpGrad.tepsExempt || {}) };
 
     // Remap picks: remote picks are stored by remoteId; local picks by localId.
     const picksByMergedIdx = {};
@@ -281,10 +346,21 @@
     const gradGyArea = { ...(remoteProfile?.grad_gyarea || {}), ...(localSnap?.gradGyArea || {}) };
     const semDates = { ...(remoteProfile?.sem_dates || {}), ...(localSnap?.semDates || {}) };
 
-    return { sheets: merged, wishlist, gradState: { list, eng, picksByMergedIdx }, gradGyArea, semDates };
+    return {
+      sheets: merged,
+      wishlist,
+      gradState: { list, eng, tepsExempt, picksByMergedIdx },
+      gradGyArea,
+      semDates,
+    };
   }
 
   // ---------- sync lifecycle ----------
+  function _isPermanent4xx(err) {
+    const st = Number(err?.status || 0);
+    return st >= 400 && st < 500 && st !== 408 && st !== 429;
+  }
+
   async function _pullAndMerge() {
     const bridge = window._accountBridge;
     if (!bridge || !_session) return;
@@ -296,7 +372,7 @@
       ]);
       const remoteProfile = Array.isArray(remoteProfiles) ? (remoteProfiles[0] || null) : null;
       const localSnap = bridge.getSnapshot();
-      const merged = mergeAccountState(localSnap, remoteSheets, remoteProfile, _links);
+      const merged = mergeAccountState(localSnap, remoteSheets, remoteProfile, _links, _deletedIds);
       const assignedIds = bridge.applySnapshot(merged);
       const nextLinks = {};
       merged.sheets.forEach((s, i) => {
@@ -304,17 +380,23 @@
       });
       _links = nextLinks;
       _saveJson(localStorage, LINKS_KEY, _links);
-      await _pushCurrentState(remoteSheets || []);
-      _setStatus("synced");
+      _lastPushedSig = "";
+      _retryCount = 0;
+      await _pushCurrentState(true);
     } catch (e) {
       console.warn("account sync pull/merge failed:", e);
       _setStatus(navigator.onLine === false ? "offline" : "error");
     }
   }
 
-  async function _pushCurrentState(knownRemoteSheets = null) {
+  async function _pushCurrentState(force = false) {
     const bridge = window._accountBridge;
     if (!bridge || !_session || _syncing) return;
+    if (navigator.onLine === false) {
+      _dirty = true;
+      _setStatus("offline");
+      return;
+    }
     _syncing = true;
     _dirty = false;
     _setStatus("syncing");
@@ -322,7 +404,6 @@
       const snap = bridge.getSnapshot();
       const posBySem = new Map();
       const rows = [];
-      const activeRemoteIds = new Set();
       const nextLinks = {};
       for (const s of snap.sheets) {
         if (!s.semester) continue;
@@ -330,12 +411,11 @@
         posBySem.set(s.semester, pos + 1);
         const rid = _links[s.localId] || _uuid();
         nextLinks[s.localId] = rid;
-        activeRemoteIds.add(rid);
         rows.push({
           id: rid,
           user_id: _session.user.id,
           semester: s.semester,
-          name: (s.name || "시간표").slice(0, 120),
+          name: ((s.name || "시간표").trim() || "시간표").slice(0, 120),
           classes: s.classes || [],
           position: pos,
         });
@@ -343,16 +423,55 @@
       _links = nextLinks;
       _saveJson(localStorage, LINKS_KEY, _links);
 
-      // Delete sheets removed locally since last sync.
-      const prevRemote = knownRemoteSheets
-        || await _rest("user_sheets?select=id");
-      const toDelete = (Array.isArray(prevRemote) ? prevRemote : [])
-        .map((r) => String(r.id))
-        .filter((id) => !activeRemoteIds.has(id));
-      if (toDelete.length) {
-        const list = toDelete.map((id) => encodeURIComponent(id)).join(",");
-        await _rest(`user_sheets?id=in.(${list})`, { method: "DELETE" });
+      if (rows.length > MAX_SYNC_SHEETS) {
+        if (!_capWarned) {
+          _capWarned = true;
+          bridge.notify(`클라우드 동기화는 최대 ${MAX_SYNC_SHEETS}개 시간표까지 지원됩니다. 사용하지 않는 시간표를 정리해 주세요.`);
+        }
+        _retryCount = 0;
+        _setStatus("error");
+        return;
       }
+      _capWarned = false;
+
+      // Translate grad_state.picks localId -> remoteId for cross-device portability.
+      const remotePicks = {};
+      for (const [sem, lid] of Object.entries(snap.gradState?.picks || {})) {
+        if (_links[lid]) remotePicks[sem] = _links[lid];
+      }
+      const profileBody = {
+        user_id: _session.user.id,
+        wishlist: snap.wishlist || [],
+        grad_state: {
+          list: snap.gradState?.list ?? null,
+          eng: snap.gradState?.eng || {},
+          tepsExempt: snap.gradState?.tepsExempt || {},
+          picks: remotePicks,
+        },
+        grad_gyarea: snap.gradGyArea || {},
+        sem_dates: snap.semDates || {},
+      };
+
+      const sig = JSON.stringify({ rows, profile: profileBody, deleted: _deletedIds });
+      if (!force && sig === _lastPushedSig) {
+        _setStatus("synced");
+        return;
+      }
+
+      // Delete ONLY explicitly tombstoned sheet UUIDs, chunked to avoid HTTP 414.
+      // Never infer deletions from remote-minus-local (prevents wiping another device's new sheets).
+      if (_deletedIds.length) {
+        const remaining = [..._deletedIds];
+        while (remaining.length) {
+          const chunk = remaining.splice(0, DELETE_CHUNK_SIZE);
+          const list = chunk.map((id) => encodeURIComponent(id)).join(",");
+          await _rest(`user_sheets?id=in.(${list})`, { method: "DELETE" });
+          const done = new Set(chunk);
+          _deletedIds = _deletedIds.filter((id) => !done.has(id));
+          _saveDeletedIds();
+        }
+      }
+
       if (rows.length) {
         await _rest("user_sheets", {
           method: "POST",
@@ -361,40 +480,54 @@
         });
       }
 
-      // Translate grad_state.picks localId -> remoteId for cross-device portability.
-      const remotePicks = {};
-      for (const [sem, lid] of Object.entries(snap.gradState?.picks || {})) {
-        if (_links[lid]) remotePicks[sem] = _links[lid];
-      }
       await _rest("user_profile_state", {
         method: "POST",
-        body: {
-          user_id: _session.user.id,
-          wishlist: snap.wishlist || [],
-          grad_state: {
-            list: snap.gradState?.list ?? null,
-            eng: snap.gradState?.eng || {},
-            picks: remotePicks,
-          },
-          grad_gyarea: snap.gradGyArea || {},
-          sem_dates: snap.semDates || {},
-        },
+        body: profileBody,
         prefer: "resolution=merge-duplicates",
       });
+
+      _lastPushedSig = JSON.stringify({ rows, profile: profileBody, deleted: _deletedIds });
+      _retryCount = 0;
       _setStatus("synced");
     } catch (e) {
       console.warn("account sync push failed:", e);
-      _dirty = true;
-      _setStatus(navigator.onLine === false ? "offline" : "error");
+      if (navigator.onLine === false) {
+        _dirty = true;
+        _setStatus("offline");
+      } else if (_isPermanent4xx(e)) {
+        // Never spin on permanent 4xx / DB constraint errors (prevents self-DDoS).
+        _dirty = false;
+        _retryCount = 0;
+        _setStatus("error");
+        if (e.code === "P0001") {
+          bridge.notify(`클라우드 동기화는 최대 ${MAX_SYNC_SHEETS}개 시간표까지 지원됩니다. 사용하지 않는 시간표를 정리해 주세요.`);
+        }
+      } else {
+        _dirty = true;
+        _setStatus("error");
+        if (_retryCount < MAX_RETRIES) {
+          const base = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * (2 ** _retryCount));
+          const delay = Math.round(base * (0.8 + Math.random() * 0.4));
+          _retryCount += 1;
+          clearTimeout(_syncTimer);
+          _syncTimer = setTimeout(() => { _pushCurrentState(); }, delay);
+        }
+      }
     } finally {
       _syncing = false;
-      if (_dirty && _session) _schedulePush();
+      // Only re-schedule immediately if a brand-new local edit arrived while this push succeeded.
+      if (_dirty && _session && _lastStatus === "synced") _schedulePush();
     }
   }
 
   function _schedulePush() {
     if (!_session) return;
     _dirty = true;
+    _retryCount = 0;
+    if (navigator.onLine === false) {
+      _setStatus("offline");
+      return;
+    }
     clearTimeout(_syncTimer);
     _syncTimer = setTimeout(() => { _pushCurrentState(); }, SYNC_DEBOUNCE_MS);
   }
@@ -402,13 +535,17 @@
   // ---------- OAuth PKCE ----------
   async function startGoogleLogin() {
     if (!_cfg) return;
+    if (!crypto?.subtle?.digest) {
+      window._accountBridge?.notify("HTTPS 환경에서만 Google 로그인을 사용할 수 있습니다.");
+      return;
+    }
     const { verifier, challenge } = await _pkcePair();
     _saveJson(sessionStorage, PKCE_KEY, { verifier, createdAt: Date.now() });
     const redirectTo = `${location.origin}${location.pathname}`;
     const url = `${_cfg.supabaseUrl}/auth/v1/authorize?provider=google`
       + `&redirect_to=${encodeURIComponent(redirectTo)}`
       + `&code_challenge=${encodeURIComponent(challenge)}`
-      + `&code_challenge_method=s256`;
+      + `&code_challenge_method=S256`;
     location.assign(url);
   }
 
@@ -416,15 +553,26 @@
     if (!_cfg) return false;
     const params = new URLSearchParams(location.search);
     const code = params.get("code");
-    if (!code) return false;
+    const oauthErr = params.get("error");
+    if (!code && !oauthErr) return false;
     const saved = _loadJson(sessionStorage, PKCE_KEY, null);
     _saveJson(sessionStorage, PKCE_KEY, null);
-    // Clean ?code= from the address bar immediately so reloads don't re-submit it.
+    // Clean OAuth parameters from the address bar immediately so reloads don't re-submit.
     params.delete("code");
     params.delete("state");
+    params.delete("error");
+    params.delete("error_description");
     const clean = `${location.pathname}${params.toString() ? "?" + params.toString() : ""}${location.hash || ""}`;
     history.replaceState(null, "", clean);
+    if (oauthErr) {
+      window._accountBridge?.notify("로그인이 취소되었거나 실패했습니다.");
+      return false;
+    }
     if (!saved?.verifier) return false;
+    if (typeof saved.createdAt === "number" && Date.now() - saved.createdAt > PKCE_TTL_MS) {
+      window._accountBridge?.notify("로그인 요청 시간이 만료되었습니다. 다시 시도해 주세요.");
+      return false;
+    }
     try {
       const r = await _fetchWithTimeout(`${_cfg.supabaseUrl}/auth/v1/token?grant_type=pkce`, {
         method: "POST",
@@ -444,27 +592,57 @@
     }
   }
 
-  function _clearSession(notifyUser) {
+  function _clearSession(notifyUser, message) {
     clearTimeout(_syncTimer);
     _session = null;
     _dirty = false;
+    _retryCount = 0;
+    _lastPushedSig = "";
     _links = {};
+    _deletedIds = [];
     _saveJson(localStorage, SESSION_KEY, null);
     _saveJson(localStorage, LINKS_KEY, null);
+    _saveDeletedIds();
     _setStatus("");
-    if (notifyUser) window._accountBridge?.notify("로그아웃했습니다. 이 기기의 시간표는 그대로 유지됩니다.");
+    if (notifyUser) {
+      window._accountBridge?.notify(message || "로그아웃했습니다. 이 기기의 시간표는 그대로 유지됩니다.");
+    }
   }
 
   async function logout() {
-    const token = _session?.access_token;
+    let token = _session?.access_token || null;
+    if (_cfg && _session) {
+      try { token = (await _ensureToken()) || token; } catch { /* best-effort */ }
+    }
     _clearSession(true);
     if (_cfg && token) {
       try {
-        await _fetchWithTimeout(`${_cfg.supabaseUrl}/auth/v1/logout`, {
+        await _fetchWithTimeout(`${_cfg.supabaseUrl}/auth/v1/logout?scope=local`, {
           method: "POST",
           headers: { apikey: _cfg.publishableKey, Authorization: `Bearer ${token}` },
         });
       } catch { /* best-effort */ }
+    }
+  }
+
+  async function deleteAccount() {
+    if (!_cfg || !_session) return;
+    const bridge = window._accountBridge;
+    const ok = bridge?.confirm
+      ? await bridge.confirm("계정과 서버 동기화 데이터를 영구 삭제할까요?", {
+          title: "계정 삭제",
+          detail: "서버에 저장된 시간표·찜·졸업요건 및 계정 정보가 즉시 파기되며 되돌릴 수 없습니다. 이 기기에 저장된 시간표는 유지됩니다.",
+          okLabel: "영구 삭제",
+          danger: true,
+        })
+      : false;
+    if (!ok) return;
+    try {
+      await _rest("rpc/delete_my_account", { method: "POST", body: {} });
+      _clearSession(true, "계정 및 서버 동기화 데이터를 삭제했습니다. 이 기기의 시간표는 유지됩니다.");
+    } catch (e) {
+      console.error("account deletion failed:", e);
+      bridge?.notify("계정 삭제에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     }
   }
 
@@ -487,21 +665,21 @@
       btn.id = "accountLoginBtn";
       btn.className = "acct-btn";
       btn.textContent = "로그인";
-      btn.title = "Google 계정으로 시간표·찜·졸업요건 동기화";
+      btn.title = "Google 계정으로 시간표·찜·졸업요건 동기화 (개인정보처리방침 적용)";
       btn.onclick = startGoogleLogin;
       box.append(btn);
       return;
     }
 
     const label = _session.user.email || _session.user.name || "계정";
-    const statusText = _lastStatus === "syncing" ? "동기화 중…"
+    const statusText = _lastStatus === "synced" ? "동기화됨"
       : _lastStatus === "offline" ? "오프라인 · 로컬 저장"
       : _lastStatus === "error" ? "동기화 재시도 필요"
-      : "동기화됨";
+      : "동기화 중…";
 
     const pill = document.createElement("span");
     pill.id = "accountStatus";
-    pill.className = `acct-status is-${_lastStatus || "synced"}`;
+    pill.className = `acct-status is-${_lastStatus || "syncing"}`;
     pill.textContent = statusText;
     pill.title = label;
 
@@ -521,7 +699,15 @@
     outBtn.title = "로그아웃 (이 기기 시간표 유지)";
     outBtn.onclick = logout;
 
-    box.append(pill, syncBtn, outBtn);
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.id = "accountDeleteBtn";
+    delBtn.className = "acct-btn acct-danger";
+    delBtn.textContent = "계정 삭제";
+    delBtn.title = "계정 및 서버 동기화 데이터 영구 삭제";
+    delBtn.onclick = deleteAccount;
+
+    box.append(pill, syncBtn, outBtn, delBtn);
   }
 
   async function initAccountSync() {
@@ -530,19 +716,65 @@
     if (!_cfg) return;
 
     _links = _loadJson(localStorage, LINKS_KEY, {});
+    _deletedIds = _loadDeletedIds();
     _session = _parseSession(_loadJson(localStorage, SESSION_KEY, null));
 
     const loggedInNow = await _handleOAuthCallback();
     _renderHeader();
 
-    window._accountBridge?.onLocalChange(() => {
-      if (_session) _schedulePush();
+    window._accountBridge?.onLocalChange((ev) => {
+      if (!_session) return;
+      if (ev && Array.isArray(ev.deletedIds) && ev.deletedIds.length) {
+        let changed = false;
+        for (const lid of ev.deletedIds) {
+          const rid = _links[lid];
+          if (rid) {
+            if (!_deletedIds.includes(rid)) _deletedIds.push(rid);
+            delete _links[lid];
+            changed = true;
+          }
+        }
+        if (changed) {
+          _saveJson(localStorage, LINKS_KEY, _links);
+          _saveDeletedIds();
+        }
+      }
+      _schedulePush();
     });
+
+    // Synchronize token rotations / logouts / tombstones across open tabs in the same browser.
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === SESSION_KEY) {
+        const next = _parseSession(_loadJson(localStorage, SESSION_KEY, null));
+        const had = !!_session;
+        _session = next;
+        if (!next && had) {
+          clearTimeout(_syncTimer);
+          _dirty = false;
+          _links = {};
+          _deletedIds = [];
+          _setStatus("");
+        } else {
+          _renderHeader();
+        }
+      } else if (ev.key === LINKS_KEY) {
+        _links = _loadJson(localStorage, LINKS_KEY, {});
+      } else if (ev.key === DELETED_KEY) {
+        _deletedIds = _loadDeletedIds();
+      }
+    });
+
     window.addEventListener("online", () => {
-      if (_session && (_dirty || _lastStatus === "offline" || _lastStatus === "error")) _pushCurrentState();
+      if (_session && (_dirty || _lastStatus === "offline" || _lastStatus === "error")) {
+        _retryCount = 0;
+        _pushCurrentState();
+      }
     });
 
     if (_session) {
+      if (window._accountBridge?.whenReady) {
+        try { await window._accountBridge.whenReady; } catch { /* proceed */ }
+      }
       await _pullAndMerge();
       if (loggedInNow) window._accountBridge?.notify("로그인 완료 · 기기 시간표와 계정을 병합했습니다.");
     }
@@ -553,8 +785,15 @@
     mergeAccountState,
     startGoogleLogin,
     logout,
+    deleteAccount,
     syncNow: _pullAndMerge,
-    getState: () => ({ enabled: !!_cfg, signedIn: !!_session, status: _lastStatus, links: { ..._links } }),
+    getState: () => ({
+      enabled: !!_cfg,
+      signedIn: !!_session,
+      status: _lastStatus,
+      links: { ..._links },
+      deletedIds: [..._deletedIds],
+    }),
   };
 
   if (window._accountBridge) initAccountSync();

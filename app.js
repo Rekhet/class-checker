@@ -1978,7 +1978,7 @@ function _writeSheet(id, classes) { _storeWrite(_sheetKey(id), classes); }
 // metadata write is rAF-coalesced: a bulk add/deleteSheet loop mutates `meta` many times
 // per frame but persists ONCE. Was O(n²) — re-serializing the whole growing meta on every
 // op. `meta` in memory is always authoritative; only the write to disk is deferred.
-function _saveMetaNow() { _storeWrite(META_KEY, meta); _emitAccountChange(); }
+function _saveMetaNow() { _storeWrite(META_KEY, meta); }
 function flushMeta() { _saveMeta.flush(); }
 // LRU: bring a sheet's classes into memory (most-recent), flushing+dropping the
 // least-recently-used ones beyond MAX_LIVE_SHEETS (never the active sheet).
@@ -2034,14 +2034,18 @@ function initSheets() {
   _saveMeta();
   return _loadSheet(activeId());
 }
-function saveTT() {
+function _flushActiveSheet() {
   const id = activeId();
-  if (id == null) return;               // no active sheet (empty group) — nothing to persist
+  if (id == null) return null;          // no active sheet (empty group) — nothing to persist
   liveSheets.set(id, timetable);        // keep the active array in the cache
   meta.counts[id] = timetable.length;
   _writeSheet(id, timetable);           // O(active sheet) — not every sheet
   _saveMeta();
-  _emitAccountChange();
+  return id;
+}
+function saveTT() {
+  const id = _flushActiveSheet();
+  if (id != null) _emitAccountChange({ sheetId: id });
 }
 // copy the open sheet into a new sheet of the same semester ("시간표 1 복사")
 function duplicateSheet() {
@@ -2056,7 +2060,7 @@ function duplicateSheet() {
 }
 function switchSheet(i) {
   if (i === meta.active || i < 0 || i >= meta.ids.length) return;
-  saveTT();
+  _flushActiveSheet();
   meta.active = i; timetable = _loadSheet(activeId());
   _saveMeta(); renderSheets(); renderTT(); refreshCardStates(); updateUndoButtons();
 }
@@ -2065,7 +2069,7 @@ function addSheet() {
     notify(`시간표는 최대 ${MAX_SHEETS}개까지 만들 수 있습니다. 사용하지 않는 시간표를 삭제해 주세요.`);
     return;
   }
-  saveTT();
+  _flushActiveSheet();
   if (meta.cur == null) meta.cur = defaultSemester();      // defensive: should be set at init
   const id = meta.nextId++;
   const n = meta.ids.filter((x) => meta.sems[x] === meta.cur).length + 1;  // Nth sheet *in this group*
@@ -2075,6 +2079,7 @@ function addSheet() {
   meta.active = meta.ids.length - 1;
   timetable = []; liveSheets.set(id, timetable); _evict();
   _writeSheet(id, timetable); _saveMeta();
+  _emitAccountChange({ sheetId: id });
   renderSheets(); renderTT(); refreshCardStates();
 }
 // remove a set of sheet ids in ONE O(n) pass (not repeated O(n) splices -> O(n²)).
@@ -2099,7 +2104,9 @@ function _removeSheets(idSet) {
     meta.active = next != null ? meta.ids.indexOf(next) : -1;
   }
   timetable = meta.active >= 0 ? _loadSheet(activeId()) : [];
-  _saveMeta(); renderSheets(); renderTT(); refreshCardStates();
+  _saveMeta();
+  _emitAccountChange({ deletedIds: [...idSet] });
+  renderSheets(); renderTT(); refreshCardStates();
 }
 async function deleteSheet(i) {
   const id = meta.ids[i];
@@ -2125,7 +2132,11 @@ function _finishRename(id, value, save) {
   if (_renamingId !== id) return;
   _renamingId = null;
   const name = (value || "").trim();
-  if (save && name) { meta.names[id] = name; _saveMeta(); }
+  if (save && name && name !== meta.names[id]) {
+    meta.names[id] = name;
+    _saveMeta();
+    _emitAccountChange({ sheetId: id });
+  }
   renderSheetsNow();
 }
 // rAF-coalesced: many mutations in one frame (e.g. a bulk addSheet loop) collapse
@@ -2200,7 +2211,7 @@ function renderHeaderSem() {
 }
 function switchSemester(key) {
   if (!key || key === meta.cur) return;
-  saveTT();
+  _flushActiveSheet();
   meta.cur = key;
   const [y, t] = key.split("|");
   if ($("#year")) $("#year").value = y;          // sync search scope to the toggle…
@@ -4430,6 +4441,7 @@ if (_gradState.list != null) {
     : null;
 }
 if (!_isRecord(_gradState.eng)) _gradState.eng = {};
+if (!_isRecord(_gradState.tepsExempt)) _gradState.tepsExempt = {};
 delete _gradState.sheets;   // drop legacy flat selection → blank start (spec §4)
 function _gradLoad(k, dflt) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? dflt; } catch { return dflt; } }
 function _gradSave(k, v) { _storeWrite(k, v); _emitAccountChange(); }
@@ -6929,9 +6941,53 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 const _accountListeners = [];
 let _applyingRemote = false;
-function _emitAccountChange() {
+function _emitAccountChange(ev) {
   if (_applyingRemote) return;
-  for (const fn of _accountListeners) { try { fn(); } catch { /* ignore */ } }
+  for (const fn of _accountListeners) { try { fn(ev); } catch { /* ignore */ } }
+}
+
+function _sanitizeBoolMap(obj) {
+  const out = {};
+  if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj)) if (v) out[String(k)] = true;
+  }
+  return out;
+}
+function _sanitizeGradList(arr) {
+  if (!Array.isArray(arr)) return null;
+  const clean = [];
+  for (const e of arr) {
+    if (!e || typeof e !== "object") continue;
+    clean.push({
+      type: typeof e.type === "string" ? e.type : "main",
+      major: typeof e.major === "string" ? e.major : "",
+      year: typeof e.year === "string" ? e.year : "",
+    });
+  }
+  return clean.length ? clean : null;
+}
+function _sanitizeStringMap(obj) {
+  const out = {};
+  if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === "string" && v.length <= 80) out[String(k)] = v;
+    }
+  }
+  return out;
+}
+function _sanitizeSemDates(obj) {
+  const out = {};
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (Array.isArray(v) && v.length === 2
+        && typeof v[0] === "string" && typeof v[1] === "string"
+        && (!v[0] || iso.test(v[0])) && (!v[1] || iso.test(v[1]))) {
+        out[String(k)] = [v[0], v[1]];
+      }
+    }
+  }
+  return out;
 }
 
 window._accountBridge = {
@@ -6950,6 +7006,7 @@ window._accountBridge = {
         picks: { ...(_gradState.picks || {}) },
         list: Array.isArray(_gradState.list) ? _gradState.list.map((e) => ({ ...e })) : null,
         eng: { ...(_gradState.eng || {}) },
+        tepsExempt: { ...(_gradState.tepsExempt || {}) },
       },
       gradGyArea: { ...(_gradAreaOv || {}) },
       semDates: _typedSemDates(),
@@ -6958,12 +7015,16 @@ window._accountBridge = {
   applySnapshot(merged) {
     _applyingRemote = true;
     try {
-      // Remove previous sheet keys from storage & memory.
+      // Remove previous sheet keys & per-sheet transient history from storage & memory.
       for (const oldId of meta.ids) {
         liveSheets.delete(oldId);
+        delete _undo[oldId];
+        delete _redo[oldId];
+        delete _sheetChanges[oldId];
         try { localStorage.removeItem(_sheetKey(oldId)); } catch { /* ignore */ }
       }
       const curSem = meta.cur || defaultSemester();
+      const prevSeen = (meta.seen && typeof meta.seen === "object") ? { ...meta.seen } : {};
       const nextIds = [];
       const nextNames = {};
       const nextCounts = {};
@@ -6988,7 +7049,7 @@ window._accountBridge = {
         ids: nextIds,
         names: nextNames,
         counts: nextCounts,
-        seen: {},
+        seen: prevSeen,
         nextId,
         cur: activeForCur >= 0 ? curSem : (nextIds.length ? nextSems[nextIds[0]] : curSem),
         sems: nextSems,
@@ -6999,25 +7060,27 @@ window._accountBridge = {
       wishlist = _validateStoredEntries(merged.wishlist, "synced wishlist");
       _storeWrite(WISHLIST_KEY, wishlist);
 
-      const gs = merged.gradState || {};
+      const gs = (merged.gradState && typeof merged.gradState === "object") ? merged.gradState : {};
       const remappedPicks = {};
-      if (gs.picksByMergedIdx) {
+      if (gs.picksByMergedIdx && typeof gs.picksByMergedIdx === "object") {
         for (const [sem, mIdx] of Object.entries(gs.picksByMergedIdx)) {
           if (assignedIds[mIdx] != null) remappedPicks[sem] = assignedIds[mIdx];
         }
       }
       _gradState = {
         picks: remappedPicks,
-        list: Array.isArray(gs.list) ? gs.list : null,
-        eng: gs.eng && typeof gs.eng === "object" ? { ...gs.eng } : {},
+        list: _sanitizeGradList(gs.list),
+        eng: _sanitizeBoolMap(gs.eng),
+        tepsExempt: _sanitizeBoolMap(gs.tepsExempt),
       };
       _storeWrite(GRAD_STATE_KEY, _gradState);
 
-      _gradAreaOv = merged.gradGyArea && typeof merged.gradGyArea === "object" ? { ...merged.gradGyArea } : {};
+      _gradAreaOv = _sanitizeStringMap(merged.gradGyArea);
       _storeWrite(GRAD_AREA_KEY, _gradAreaOv);
 
-      if (merged.semDates && typeof merged.semDates === "object") {
-        try { localStorage.setItem(SEM_DATES_KEY, JSON.stringify(merged.semDates)); } catch { /* ignore */ }
+      const cleanSemDates = _sanitizeSemDates(merged.semDates);
+      if (Object.keys(cleanSemDates).length) {
+        try { localStorage.setItem(SEM_DATES_KEY, JSON.stringify(cleanSemDates)); } catch { /* ignore */ }
       }
 
       renderSheetsNow();
@@ -7032,6 +7095,8 @@ window._accountBridge = {
   },
   onLocalChange(fn) { _accountListeners.push(fn); },
   notify(msg) { notify(msg); },
+  confirm(msg, opts) { return askConfirmModal(msg, opts); },
+  get whenReady() { return _filtersReady; },
 };
 
 // loader.js injects the partials and then appends this script, so the DOM is

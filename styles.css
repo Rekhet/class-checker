@@ -1166,6 +1166,8 @@ html:has(.time-modal[open]) { overflow: hidden; }
 .acct-btn { font: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px;
   border: 1px solid var(--cp-line); background: transparent; color: inherit; cursor: pointer; }
 .acct-btn:hover { background: var(--cp-hover); }
+.acct-btn.acct-danger { color: var(--cp-conflict); border-color: color-mix(in srgb, var(--cp-conflict) 35%, var(--cp-line)); }
+.acct-btn.acct-danger:hover { background: var(--cp-conflictBg); }
 .acct-status { font-size: 12px; color: var(--cp-muted); white-space: nowrap; }
 .acct-status.is-error { color: var(--cp-conflict); }
 .acct-status.is-offline { color: var(--cp-warn); }
