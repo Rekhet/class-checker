@@ -290,6 +290,23 @@ class UIFiltersRedesignTests(WebTestCase):
             blocks.nth(1).evaluate("el => el.blur()")
             self.assertEqual(page.locator("#ttGrid .ttx-block.is-focus").count(), 0)
 
+            # 2027학번 placeholder in graduation selector: selectable, defaults to 2026, renders blank when chosen
+            page.evaluate("() => { location.hash = 'grad'; }")
+            page.wait_for_selector("#gradMajorList .gm-major")
+            page.select_option("#gradMajorList .gm-major", "컴퓨터공학부")
+            page.wait_for_function("() => document.querySelectorAll('#gradBody .grad-block').length === 1")
+            year_opts = page.eval_on_selector_all("#gradMajorList .gm-year option", "ns => ns.map(n => n.value)")
+            self.assertIn("2027", year_opts)
+            self.assertEqual(page.locator("#gradMajorList .gm-year").input_value(), "2026")
+            page.select_option("#gradMajorList .gm-year", "2027")
+            page.wait_for_function("() => document.querySelector('#gradBody').children.length === 0")
+            self.assertEqual((page.text_content("#gradBody") or "").strip(), "")
+            self.assertEqual(page.get_attribute("#gradMajorList .gm-mark", "aria-label"), "미판정")
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#gradMajorList .gm-year")
+            self.assertEqual(page.locator("#gradMajorList .gm-year").input_value(), "2027")
+            self.assertEqual(page.locator("#gradBody > *").count(), 0)
+
         self._run(steps, goto=self.base)
 
 

@@ -4556,8 +4556,16 @@ function _gradBar(label, have, need, unit) {
 const GRAD_TYPE_LABEL = { main: "주전공", double: "복수전공", minor: "부전공", union: "연합·연계전공" };
 const _GRAD_INTER_RE = /(연합전공|연계전공)$/;            // 연합·연계전공 식별: major 명 접미사
 const _gradIsInter = (m) => _GRAD_INTER_RE.test(m || "");
-function _gradYears(idx, major) {
+const GRAD_PENDING_YEARS = ["2027"];   // 학번 드롭다운에는 등록하되, 요건 확정 전이라 선택 시 공백 유지
+function _gradPublishedYears(idx, major) {
   return idx.filter((e) => e.major === major).map((e) => String(e.batch)).sort().reverse();
+}
+function _gradYears(idx, major) {
+  const pub = _gradPublishedYears(idx, major);
+  return pub.length ? [...new Set([...GRAD_PENDING_YEARS, ...pub])].sort().reverse() : [];
+}
+function _gradDefaultYear(idx, major) {
+  return _gradPublishedYears(idx, major)[0] || _gradYears(idx, major)[0] || "";
 }
 function _gradTrackKey(entry, list) {           // entry type + composition -> track key
   if (entry.type === "double") return "double";
@@ -4586,7 +4594,7 @@ function _gradResolveList(idx, majors) {
   // exactly one main: extra mains -> drop
   let seenMain = false;
   list = list.filter((e) => e.type !== "main" || (!seenMain && (seenMain = true)));
-  list.forEach((e) => { const ys = _gradYears(idx, e.major); if (!ys.includes(String(e.year))) e.year = ys[0]; });
+  list.forEach((e) => { const ys = _gradYears(idx, e.major); if (!ys.includes(String(e.year))) e.year = _gradDefaultYear(idx, e.major); });
   _gradState.list = list;
 }
 function _renderGradList(idx, majors, okByIdx) {
@@ -4599,7 +4607,7 @@ function _renderGradList(idx, majors, okByIdx) {
     const pool = e.type === "union" ? inter : dept;       // 슬롯 유형별 선택 가능 전공 풀
     const years = _gradYears(idx, e.major);
     const mSel = el("select", { className: "gm-major",
-      onchange: (ev) => { e.major = ev.target.value; e.year = _gradYears(idx, e.major)[0]; save(); } },
+      onchange: (ev) => { e.major = ev.target.value; e.year = _gradDefaultYear(idx, e.major); save(); } },
       el("option", { value: "" }, "전공 선택"),
       ...pool.map((m) => el("option", { value: m }, m)));
     mSel.value = e.major;
@@ -4624,7 +4632,7 @@ function _renderGradList(idx, majors, okByIdx) {
     return el("div", { className: "gm-row" }, el("span", { className: "gm-head" }, ...head), mSel, ySel);
   });
   const addBtn = (type, label, pool) => el("button", { type: "button", className: "gm-add",
-    onclick: () => { _gradState.list.push({ type, major: pool[0], year: _gradYears(idx, pool[0])[0] }); save(); } },
+    onclick: () => { _gradState.list.push({ type, major: pool[0], year: _gradDefaultYear(idx, pool[0]) }); save(); } },
     icon("plus", "is-sm"), label);
   box.replaceChildren(...rows, el("div", { className: "gm-adds" },
     addBtn("double", "복수전공", dept), addBtn("minor", "부전공", dept),
@@ -4777,8 +4785,11 @@ async function renderGrad() {
   if (seq !== _gradSeq) return;
   _renderGradList(idx, majors, okByIdx);
   const noMajor = _gradState.list.some((e) => e.type === "main" && !e.major);
-  host.replaceChildren(...(blocks.length ? blocks : [el("div", { className: "grad-note" },
-    noMajor ? "주전공과 학번을 선택하면 계산합니다." : "전공을 추가하세요.")]));
+  const hasPending = _gradState.list.some((e) => e.major && GRAD_PENDING_YEARS.includes(String(e.year)));
+  host.replaceChildren(...(blocks.length ? blocks
+    : hasPending ? []
+    : [el("div", { className: "grad-note" },
+      noMajor ? "주전공과 학번을 선택하면 계산합니다." : "전공을 추가하세요.")]));
 }
 function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, areaCodes, codeEquiv) {
   const canon = (c) => (codeEquiv || {})[c] || c;   // 코드 개편 정규화: 동일교과목은 같은 canonical로
