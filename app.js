@@ -239,6 +239,8 @@ function _validateMatchRule(v, source = "match rule") {
   if (v == null) return null;
   if (!_isRecord(v) || !_validStringArray(v.departments) || !_validStringArray(v.classifications))
     return `${source} must contain department and classification string arrays`;
+  for (const key of ["code_prefixes", "colleges"])
+    if (!_optionalStringArray(v[key])) return `${source}.${key} must be an array of strings`;
   return null;
 }
 function _validateExternalRecognition(v, source = "external recognition") {
@@ -4350,7 +4352,79 @@ function _gradTaken(ids) {                   // union of chosen sheets, deduped 
     }
   return out;
 }
-// the 전공필수 set: 통계 dept courses classified 전필 across the batch year's terms
+// Department / college matching helpers: exact match for full names ending in 과/부/전공
+// (prevents '화학부'→'응용생물화학부', '의학과'→'수의학과'/'치의학과', '국어교육과'→'외국어교육과'),
+// substring match for short stems ('컴퓨터공학', '수리과학', '통계', '전기').
+function _deptMatches(dept, pat) {
+  const d = (dept || "").trim(), p = (pat || "").trim();
+  if (!d || !p) return false;
+  if (d === p) return true;
+  if (/(과|부|전공)$/.test(p)) return false;
+  return d.includes(p);
+}
+const _DEPT_TO_COLLEGE = Object.freeze((() => {
+  const byCol = {
+    "간호대학": ["간호학과"],
+    "경영대학": ["경영학과"],
+    "공과대학": ["건설환경공학부", "건설환경도시공학부", "건축학과", "기계공학부", "산업공학과",
+      "에너지자원공학과", "원자핵공학과", "재료공학부", "전기·정보공학부", "조선해양공학과",
+      "컴퓨터공학부", "항공우주공학과", "협동과정 기술경영·경제·정책전공", "화학생물공학부"],
+    "농업생명과학대학": ["농경제사회학부", "농림생물자원학부", "바이오시스템·소재학부", "산림과학부",
+      "스마트시스템과학과", "식물생산과학부", "식품·동물생명공학부", "응용생물화학부", "조경·지역시스템공학부"],
+    "미술대학": ["공예과", "동양화과", "디자인과", "서양화과", "조소과"],
+    "사범대학": ["교육학과", "교직연합전공 통합사회", "국어교육과", "독어교육과", "물리교육과",
+      "불어교육과", "사회교육과", "생물교육과", "수학교육과", "역사교육과", "영어교육과",
+      "윤리교육과", "융합학습과학전공", "지구과학교육과", "지리교육과", "체육교육과", "화학교육과"],
+    "사회과학대학": ["경제학부", "사회복지학과", "사회학과", "심리학과", "언론정보학과",
+      "인류학과", "정치외교학부", "지리학과", "협동과정  여성학전공"],
+    "생활과학대학": ["소비자아동학부", "소비자학과", "아동가족학과", "식품영양학과", "의류학과"],
+    "수의과대학": ["수의예과", "수의학과"],
+    "약학대학": ["약학과", "제약학과"],
+    "음악대학": ["관현악과", "국악과", "성악과", "음악학과", "작곡과", "피아노과"],
+    "의과대학": ["의예과", "의학과"],
+    "인문대학": ["고고미술사학과", "국사학과", "국어국문학과", "노어노문학과", "독어독문학과",
+      "동양사학과", "미학과", "불어불문학과", "서양사학과", "서어서문학과", "아시아언어문명학부",
+      "언어학과", "역사학부", "영어영문학과", "종교학과", "중어중문학과", "철학과",
+      "협동과정  비교문학전공", "협동과정  서양고전학전공"],
+    "자연과학대학": ["과학학과", "뇌인지과학과", "물리·천문학부", "생명과학부", "수리과학부",
+      "지구환경과학부", "통계학과", "화학부"],
+    "첨단융합학부": ["첨단융합학부"],
+    "치의학대학원": ["치의학과"],
+    "학부대학": ["자유전공학부", "연합전공 계산과학", "연합전공 과학기술의학", "연합전공 글로벌환경경영학",
+      "연계전공 러시아학", "연계전공 유럽지역학", "연계전공 일본학"],
+  };
+  const m = {};
+  for (const [col, ds] of Object.entries(byCol)) for (const d of ds) m[d] = col;
+  return m;
+})());
+const _PREFIX_TO_COLLEGE = [
+  ["251.", "경영대학"], ["M1338.", "경영대학"], ["M2171.", "경영대학"],
+  ["400.", "공과대학"], ["M2177.", "공과대학"],
+  ["M2175.", "약학대학"], ["370.", "약학대학"], ["372.", "약학대학"], ["376.", "약학대학"],
+  ["M1744.", "수의과대학"], ["552.", "수의과대학"], ["552P.", "수의과대학"], ["M2180.", "수의과대학"], ["M2606.", "수의과대학"],
+  ["M1991.", "간호대학"], ["811.", "간호대학"], ["M2186.", "간호대학"],
+  ["M3632.", "첨단융합학부"], ["M3633.", "첨단융합학부"], ["M3634.", "첨단융합학부"], ["M3635.", "첨단융합학부"],
+  ["M3636.", "첨단융합학부"], ["M3637.", "첨단융합학부"], ["M3638.", "첨단융합학부"], ["M3639.", "첨단융합학부"],
+  ["991.", "학부대학"], ["M2199.", "학부대학"],
+];
+function _rowCollege(r) {
+  if (r.college) return r.college;
+  const d = (r.dept ?? r.department ?? "").trim();
+  if (d && _DEPT_TO_COLLEGE[d]) return _DEPT_TO_COLLEGE[d];
+  const cd = String(r.sbjt_cd || "");
+  for (const [p, col] of _PREFIX_TO_COLLEGE) if (cd.startsWith(p)) return col;
+  return "";
+}
+function _matchesDeptRule(r, rule) {
+  if (!rule) return false;
+  const d = r.dept ?? r.department ?? "";
+  if ((rule.departments || []).some((x) => _deptMatches(d, x))) return true;
+  const cd = String(r.sbjt_cd || "");
+  if ((rule.code_prefixes || []).some((p) => cd.startsWith(p))) return true;
+  if ((rule.colleges || []).length && rule.colleges.includes(_rowCollege(r))) return true;
+  return false;
+}
+// the 전공필수 set: dept courses classified 전필 across the batch year's terms
 async function _gradRequired(spec, year) {
   const ck = spec.id + "|" + year;            // key by dept-spec too: same year, different major
   if (_gradReqCache[ck]) return _gradReqCache[ck];
@@ -4359,8 +4433,8 @@ async function _gradRequired(spec, year) {
     const ix = await dataIndex();
     for (const t of (ix.terms || []).filter((t) => String(t.year) === String(year)))
       for (const c of await termRows(t.year, t.term)) {
-        const dept = c.department || "", cls = c.classification || [];
-        if (cls.includes("학사") && want.departments.some((d) => dept.includes(d)) && want.classifications.some((x) => cls.includes(x)))
+        const cls = c.classification || [];
+        if (cls.includes("학사") && _matchesDeptRule(c, want) && want.classifications.some((x) => cls.includes(x)))
           map.set(c.sbjt_cd, { name: c.name, code: c.sbjt_cd, credits: Number(c.credits) || 0 });
       }
   } catch { /* offline: fall back to the known list */ }
@@ -4604,7 +4678,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const suri = spec.suri || { seq: [], combined: null };
   const suriCodes = new Set([...(suri.seq || []).map((x) => x.code), ...(suri.combined ? [suri.combined.code] : [])]);
 
-  const isStat = (d) => [...(spec.major_required_match?.departments || []), ...(spec.major_select_match?.departments || [])].some((x) => (d || "").includes(x));
+  const isStat = (r) => _matchesDeptRule(r, spec.major_required_match) || _matchesDeptRule(r, spec.major_select_match);
   const hasCls = (r, t) => (r.cls || []).includes(t);
   const er = spec.external_recognition || {};
   const recogCodes = new Set((er.courses || []).map((c) => canon(c.code)));
@@ -4613,18 +4687,21 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const recogDepts = er.depts || [];
   const recogAnyDept = er.any_dept === true;                          // 타과 전선/전필 전부 인정(상한은 track.recog_max)
   const isRecog = (r) => {
-    if (isStat(r.dept)) return false;                                  // own major handled by isStat path (no double-count)
+    if (isStat(r)) return false;                                      // own major handled by isStat path (no double-count)
     const code = canon(r.sbjt_cd);
     if (recogCodes.has(code)) return true;                            // designated course — any classification
     if (recogPrefix.some((p) => code.startsWith(p))) return true;     // 공대공통 prefix — any classification
     const isMajorCourse = hasCls(r, "전선") || hasCls(r, "전필");
     if (recogAnyDept && isMajorCourse) return true;                   // any other dept's 전공 course
-    if (recogColl.includes(r.college) && isMajorCourse) return true;  // college 전공 course
-    if (recogDepts.some((x) => (r.dept || "").includes(x.replace(/부$/, ""))) && isMajorCourse) return true;
+    if (recogColl.includes(_rowCollege(r)) && isMajorCourse) return true;  // college 전공 course (2020~2025 fallback)
+    if (recogDepts.some((x) => _deptMatches(r.dept, x)) && isMajorCourse) return true;
     return false;
   };
   const _takenCanon = new Set(rows.map((r) => canon(r.sbjt_cd)));   // 수강 코드 정규화
-  const takenCodes = { has: (code) => _takenCanon.has(canon(code)) };   // 전필 매칭 시 required 코드도 canon → 개편 전/후 코드 호환
+  const takenCodes = { has: (code) => !!code && _takenCanon.has(canon(code)) };   // 전필 매칭 시 required 코드도 canon → 개편 전/후 코드 호환
+  const _normTitle = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+  const _takenTitles = new Set(rows.map((r) => _normTitle(r.name)).filter(Boolean));
+  const isCourseTaken = (c) => (c.code ? takenCodes.has(c.code) : !!(c.name && _takenTitles.has(_normTitle(c.name))));
 
   // 수리통계: 주전공·복수전공은 1+2 필수(M1399 불가), 부전공만 M1399로 대체 가능
   const hasBothSeq = (suri.seq || []).length > 0 && (suri.seq || []).every((x) => takenCodes.has(x.code));
@@ -4647,6 +4724,8 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   // as 전공필수 and NEVER double-counted into 전공선택 / 타과 인정 전공선택.
   const chkItems = [];
   const reqMatchedCodes = new Set();
+  const reqMatchedNames = new Set();
+  const isReqMatched = (r) => reqMatchedCodes.has(canon(r.sbjt_cd)) || reqMatchedNames.has(_normTitle(r.name));
   let reqTotalN, reqDoneN, reqCreditsFixed;
   const tr = track.required;
   const fixedAll = (tr && tr.all) || [];
@@ -4660,27 +4739,40 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     : (suri.seq || []).reduce((s, x) => s + (x.credits || 3), 0));
   if (fixedAll.length || groupList.length) {
     fixedAll.forEach((c) => {
-      const done = takenCodes.has(c.code);
-      if (done && c.code) reqMatchedCodes.add(canon(c.code));
-      chkItems.push({ label: c.name, code: c.code, done });
+      const done = isCourseTaken(c);
+      if (done) {
+        if (c.code) reqMatchedCodes.add(canon(c.code));
+        else if (c.name) reqMatchedNames.add(_normTitle(c.name));
+      }
+      chkItems.push({ label: c.name, code: c.code, done, pending: !c.code });
     });
     let gN = 0, gDone = 0, gCred = 0;
     groupList.forEach((g, gi) => {
       const pool = g.pool || [];
       const n = g.min_courses != null ? g.min_courses : pool.length;
-      const matched = pool.filter((c) => c.code && takenCodes.has(c.code));
-      const doneN = matched.length;
+      const matched = pool.filter((c) => isCourseTaken(c));
+      const seenKeys = new Set();
       let picked = 0;
       for (const c of matched) {
-        const cc = canon(c.code);
-        if (picked < n && !reqMatchedCodes.has(cc)) { reqMatchedCodes.add(cc); picked++; }
+        const k = c.code ? "c:" + canon(c.code) : "n:" + _normTitle(c.name);
+        if (seenKeys.has(k)) continue;
+        seenKeys.add(k);
+        if (picked >= n) continue;
+        if (c.code) {
+          const cc = canon(c.code);
+          if (!reqMatchedCodes.has(cc)) { reqMatchedCodes.add(cc); picked++; }
+        } else if (c.name) {
+          const nn = _normTitle(c.name);
+          if (!reqMatchedNames.has(nn)) { reqMatchedNames.add(nn); picked++; }
+        }
       }
-      pool.forEach((c) => chkItems.push({ label: c.name, code: c.code, done: !!(c.code && takenCodes.has(c.code)),
+      const doneN = seenKeys.size;
+      pool.forEach((c) => chkItems.push({ label: c.name, code: c.code, done: isCourseTaken(c), pending: !c.code,
         gkey: "g" + gi, group: g.label || `택${n}`, groupSize: pool.length, groupN: n }));   // gkey = 그룹별 고유키(라벨 없어도 분리)
       gN += n; gDone += Math.min(doneN, n); gCred += (g.min_credits || 0);
     });
     reqTotalN = fixedAll.length + gN;
-    reqDoneN = fixedAll.filter((c) => takenCodes.has(c.code)).length + gDone;
+    reqDoneN = fixedAll.filter((c) => isCourseTaken(c)).length + gDone;
     reqCreditsFixed = track.required_credits != null ? track.required_credits
       : (fixedAll.reduce((s, c) => s + (c.credits || 0), 0) + gCred);
   } else if (track.required_credits != null && !hasSuriReq) {
@@ -4706,10 +4798,10 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   }
 
   // Partition taken major courses disjointly: 전공필수 (own-dept 전필 + explicit required) vs 전공선택 (own-dept 전선 + 타과 인정 전선)
-  const isReqRow = (r) => (isStat(r.dept) && hasCls(r, "전필")) || reqMatchedCodes.has(canon(r.sbjt_cd));
+  const isReqRow = (r) => (isStat(r) && hasCls(r, "전필")) || isReqMatched(r);
   const majorReqCr = rows.filter(isReqRow).reduce((s, r) => s + r.credits, 0);
-  const majorSelRows = rows.filter((r) => isStat(r.dept) && hasCls(r, "전선") && !reqMatchedCodes.has(canon(r.sbjt_cd)));
-  const recogRows = rows.filter((r) => isRecog(r) && !reqMatchedCodes.has(canon(r.sbjt_cd)));
+  const majorSelRows = rows.filter((r) => isStat(r) && hasCls(r, "전선") && !isReqMatched(r));
+  const recogRows = rows.filter((r) => isRecog(r) && !isReqMatched(r));
   let recogCounted = recogRows;
   if (track.recog_max_courses != null)   // 과목 수 상한: 학점 높은 순 N과목만 인정(학생 유리)
     recogCounted = [...recogRows].sort((a, b) => b.credits - a.credits).slice(0, track.recog_max_courses);
@@ -4793,17 +4885,21 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   sections.push(el("div", { className: "grad-cards" }, ...cards));
 
   // 2) 전공
-  const chkItem = (label, done, code) => el("div", { className: "chk" + (done ? " done" : " miss") },
+  const chkItem = (label, done, code, pending = false) => el("div", { className: "chk" + (done ? " done" : " miss") },
     el("span", { className: "chk-i" }, done ? "✓" : "○"),
     !done && code
       ? el("a", { href: "#", className: "chk-find", title: "시간표에서 이 과목 찾기",
           onclick: (e) => { e.preventDefault(); findCourseInTimetable(code); } }, `${label} `)
       : el("span", {}, `${label} `),
-    code ? el("span", { className: "chk-code" }, code) : document.createTextNode(""));
+    code ? el("span", { className: "chk-code" }, code)
+      : pending ? el("span", { className: "chk-code" }, "코드 미정")
+      : document.createTextNode(""));
   const major = el("section", { className: "grad-sec" }, el("h3", {}, "전공"));
   // 전필 과목 목록이 있으면 과목 바, 없고 학점만 알면 안내 노트(0/0 거짓 충족 방지)
   if (reqTotalN > 0)
-    major.append(_gradBar(`전공필수 (${reqDoneN}/${reqTotalN}과목)`, reqDoneN, reqTotalN, "과목"));
+    major.append(_gradBar(
+      `전공필수 (${reqDoneN}/${reqTotalN}과목${reqCreditsFixed ? ` · ${reqCreditsFixed}학점` : ""})`,
+      reqDoneN, reqTotalN, "과목"));
   else if ((track.required_credits || 0) > 0)
     major.append(el("div", { className: "grad-note" }, chkItems.some((it) => it.ref)
       ? `전공필수 ${track.required_credits}학점 (졸업 판정 기준) — 아래는 카탈로그 전필 과목(참고), 학과 택N·초과태깅 가능 → 직접 확인`
@@ -4814,11 +4910,11 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     major.append(el("div", { className: "grad-note" }, "전공필수 — 카탈로그 파생 과목(참고). 전필 학점이 전공 총학점을 초과(초과태깅 가능) → 실제 전필은 학과 확인"));
   const chk = el("div", { className: "grad-chklist" });
   // 무조건 이수(고정) 먼저, 그다음 택N 그룹별 안내문 + 후보 과목
-  chkItems.filter((it) => !it.gkey).forEach((it) => chk.append(chkItem(it.label, it.done, it.code)));
+  chkItems.filter((it) => !it.gkey).forEach((it) => chk.append(chkItem(it.label, it.done, it.code, it.pending)));
   [...new Set(chkItems.filter((it) => it.gkey).map((it) => it.gkey))].forEach((gk) => {
     const gi = chkItems.filter((it) => it.gkey === gk);
     chk.append(el("div", { className: "grad-note grp" }, `${gi[0].group} — 아래 ${gi[0].groupSize}과목 중 ${gi[0].groupN}과목 이상`));
-    gi.forEach((it) => chk.append(chkItem(it.label, it.done, it.code)));
+    gi.forEach((it) => chk.append(chkItem(it.label, it.done, it.code, it.pending)));
   });
   major.append(chk);
   // 전공선택필수: 전공선택 내 부분집합 게이트. 학점은 전공선택에 이미 산입되므로 reqCreditsFixed(전공필수 학점)에는 넣지 않는다.

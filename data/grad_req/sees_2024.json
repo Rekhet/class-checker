@@ -90,15 +90,8 @@
       "major_min_credits": 21,
       "general": false,
       "select_min": 0,
-      "required": {
-        "all": [
-          {
-            "name": "지구환경과학논문연구",
-            "code": "M1411.002600",
-            "credits": 3
-          }
-        ]
-      }
+      "required": null,
+      "required_credits": 0
     }
   ],
   "notes": [

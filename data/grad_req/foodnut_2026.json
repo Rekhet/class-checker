@@ -2,7 +2,10 @@
   "id": "foodnut_2026",
   "major": "식품영양학과",
   "college": "생활과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://foodnutrition.snu.ac.kr/졸업-이수-학점/ (졸업이수학점표) + 전공 이수규정 https://foodnutrition.snu.ac.kr/전공-이수-규정/. 상세: _scrape/misc.md",
   "total_credits": 130,
@@ -11,23 +14,92 @@
   "major_double_credits": 39,
   "minor_credits": 24,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["식품영양학과"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["식품영양학과"], "classifications": ["전필"] },
-  "external_recognition": { "courses": [ { "code": "886.031", "name": "기초유기화학", "dept": "화학부" } ], "any_dept": true, "approval_max_credits": 9 },
+  "major_select_match": {
+    "departments": [
+      "식품영양학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "식품영양학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
+  "external_recognition": {
+    "courses": [
+      {
+        "code": "886.031",
+        "name": "기초유기화학",
+        "dept": "화학부"
+      }
+    ],
+    "any_dept": true,
+    "approval_max_credits": 9
+  },
   "major_required_known": [
-    { "name": "생활과학신입생세미나", "code": "M2174.001600" }
+    {
+      "name": "생활과학신입생세미나",
+      "code": "M2174.001600"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "심화전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 1, "recog_max": 12,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 48, "general": true, "select_min": 0, "required_credits": 1, "recog_max": 12,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0, "recog_max": 12 },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0, "recog_max": 12 }
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 1,
+      "recog_max": 12,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 1,
+      "recog_max": 12,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 12
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = human_food_2025 어댑터(40학점, 15학번~).",

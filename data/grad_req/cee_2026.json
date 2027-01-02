@@ -149,7 +149,7 @@
     {
       "key": "double",
       "name": "복수전공",
-      "major_min_credits": 48,
+      "major_min_credits": 39,
       "general": false,
       "select_min": 0,
       "recog_max": 0,
@@ -210,5 +210,11 @@
     "외국어진행강좌 3과목 이상(전공 1과목 이상 포함; 대학영어·고급영어 등 외국어교과목 제외).",
     "기타: 생명존중(자살예방) 교육 의무; 졸업논문 발표; 매학기 지도교수 면담.",
     "select_min(전공심화 선택 15학점)·전공핵심 선택은 근사 — 분야 선택 규칙은 카탈로그 참조."
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

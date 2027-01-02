@@ -19,6 +19,12 @@
     ],
     "classifications": [
       "전선"
+    ],
+    "code_prefixes": [
+      "M2175.",
+      "370.",
+      "372.",
+      "376."
     ]
   },
   "major_required_known": [

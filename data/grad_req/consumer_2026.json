@@ -2,7 +2,10 @@
   "id": "consumer_2026",
   "major": "소비자학과",
   "college": "생활과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://consumer.snu.ac.kr/졸업요건/ (학사과정 이수규정 표) + 교과과정 https://consumer.snu.ac.kr/교과과정/ (전공 표준이수형태). 상세: _scrape/misc.md",
   "total_credits": 130,
@@ -11,31 +14,113 @@
   "major_double_credits": 39,
   "minor_credits": 24,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["소비자학과"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["소비자학과"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "소비자학과",
+      "소비자아동학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "소비자학과",
+      "소비자아동학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_required_known": [
-    { "name": "생활과학신입생세미나", "code": "M2174.001600" },
-    { "name": "소비자학의 이해", "code": "M1471.001300" }
+    {
+      "name": "생활과학신입생세미나",
+      "code": "M2174.001600"
+    },
+    {
+      "name": "소비자학의 이해",
+      "code": "M1471.001300"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "심화전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 4,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 },
-        { "name": "소비자학의 이해", "code": "M1471.001300", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 48, "general": true, "select_min": 0, "required_credits": 4,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 },
-        { "name": "소비자학의 이해", "code": "M1471.001300", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "소비자학의 이해", "code": "M1471.001300", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "소비자학의 이해", "code": "M1471.001300", "credits": 3 }
-      ] } }
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 4,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          },
+          {
+            "name": "소비자학의 이해",
+            "code": "M1471.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 4,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          },
+          {
+            "name": "소비자학의 이해",
+            "code": "M1471.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "소비자학의 이해",
+            "code": "M1471.001300",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "소비자학의 이해",
+            "code": "M1471.001300",
+            "credits": 3
+          }
+        ]
+      }
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = human_consumer_2025 어댑터(40학점, 19학번~).",

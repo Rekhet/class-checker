@@ -2,7 +2,10 @@
   "id": "histedu_2026",
   "major": "역사교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://histoedu.snu.ac.kr/25학번부터/ (현행 트랙·전필·교직·영어 인라인) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,25 +14,85 @@
   "major_double_credits": 53,
   "minor_credits": 36,
   "english_min_courses": 2,
-  "major_required_match": { "departments": ["역사교육과"], "classifications": ["전필"] },
-  "major_select_match": { "departments": ["역사교육과"], "classifications": ["전선"] },
+  "major_required_match": {
+    "departments": [
+      "역사교육과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
+  "major_select_match": {
+    "departments": [
+      "역사교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "한국고대사" },
-    { "name": "동아시아고중세사" },
-    { "name": "서양고대사" },
-    { "name": "한국근세사" },
-    { "name": "역사교육론" },
-    { "name": "역사논문세미나" }
+    {
+      "name": "한국고대사"
+    },
+    {
+      "name": "동아시아고중세사"
+    },
+    {
+      "name": "서양고대사"
+    },
+    {
+      "name": "한국근세사"
+    },
+    {
+      "name": "역사교육론"
+    },
+    {
+      "name": "역사논문세미나"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 65, "general": true, "select_min": 0, "required_credits": 18,
-      "required": { "all": [] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 53, "general": true, "select_min": 0, "required_credits": 18,
-      "required": { "all": [] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 53, "general": false, "select_min": 0, "required_credits": 18,
-      "required": { "all": [] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 36, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 65,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 18,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 53,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 18,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 53,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 18,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 36,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

@@ -2,7 +2,10 @@
   "id": "cse_2026",
   "major": "컴퓨터공학부",
   "college": "공과대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://cse.snu.ac.kr/en/academics/undergraduate/{curriculum,general-studies-requirements,degree-requirements} + 졸업규정 트랙 PDF (주전공 단일/다전공, 복수전공, 부전공). 상세 추출값: web/data/grad_req/SOURCES.md",
   "total_credits": 130,
@@ -10,63 +13,246 @@
   "major_min_credits": 63,
   "english_min_courses": 3,
   "external_recognition": {
-    "depts": ["전기", "정보공학", "수리과학", "통계", "인공지능"],
-    "approval_max_credits": 12
+    "depts": [
+      "전기",
+      "정보공학",
+      "수리과학",
+      "통계",
+      "인공지능"
+    ],
+    "approval_max_credits": 12,
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
   },
-  "major_required_match": { "departments": ["컴퓨터공학"], "classifications": ["전필"] },
-  "major_select_match": { "departments": ["컴퓨터공학"], "classifications": ["전선"] },
+  "major_required_match": {
+    "departments": [
+      "컴퓨터공학"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
+  "major_select_match": {
+    "departments": [
+      "컴퓨터공학"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "이산수학", "code": "4190.101" },
-    { "name": "논리설계", "code": "M1522.000700" },
-    { "name": "컴퓨터프로그래밍", "code": "M1522.000600" },
-    { "name": "자료구조", "code": "M1522.000900" },
-    { "name": "컴퓨터구조", "code": "4190.308" },
-    { "name": "시스템프로그래밍", "code": "M1522.000800" },
-    { "name": "알고리즘", "code": "4190.407" }
+    {
+      "name": "이산수학",
+      "code": "4190.101"
+    },
+    {
+      "name": "논리설계",
+      "code": "M1522.000700"
+    },
+    {
+      "name": "컴퓨터프로그래밍",
+      "code": "M1522.000600"
+    },
+    {
+      "name": "자료구조",
+      "code": "M1522.000900"
+    },
+    {
+      "name": "컴퓨터구조",
+      "code": "4190.308"
+    },
+    {
+      "name": "시스템프로그래밍",
+      "code": "M1522.000800"
+    },
+    {
+      "name": "알고리즘",
+      "code": "4190.407"
+    }
   ],
   "dept_required_general": [],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 63, "general": true, "select_min": 0, "recog_max": 12,
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 63,
+      "general": true,
+      "select_min": 0,
+      "recog_max": 12,
       "required_credits": 24,
-      "required": { "all": [
-        { "name": "이산수학", "code": "4190.101", "credits": 3 },
-        { "name": "논리설계", "code": "M1522.000700", "credits": 3 },
-        { "name": "컴퓨터프로그래밍", "code": "M1522.000600", "credits": 3 },
-        { "name": "자료구조", "code": "M1522.000900", "credits": 3 },
-        { "name": "컴퓨터구조", "code": "4190.308", "credits": 3 },
-        { "name": "시스템프로그래밍", "code": "M1522.000800", "credits": 3 },
-        { "name": "알고리즘", "code": "4190.407", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 45, "general": true, "select_min": 0, "recog_max": 12,
+      "required": {
+        "all": [
+          {
+            "name": "이산수학",
+            "code": "4190.101",
+            "credits": 3
+          },
+          {
+            "name": "논리설계",
+            "code": "M1522.000700",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터프로그래밍",
+            "code": "M1522.000600",
+            "credits": 3
+          },
+          {
+            "name": "자료구조",
+            "code": "M1522.000900",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터구조",
+            "code": "4190.308",
+            "credits": 3
+          },
+          {
+            "name": "시스템프로그래밍",
+            "code": "M1522.000800",
+            "credits": 3
+          },
+          {
+            "name": "알고리즘",
+            "code": "4190.407",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 45,
+      "general": true,
+      "select_min": 0,
+      "recog_max": 12,
       "required_credits": 24,
-      "required": { "all": [
-        { "name": "이산수학", "code": "4190.101", "credits": 3 },
-        { "name": "논리설계", "code": "M1522.000700", "credits": 3 },
-        { "name": "컴퓨터프로그래밍", "code": "M1522.000600", "credits": 3 },
-        { "name": "자료구조", "code": "M1522.000900", "credits": 3 },
-        { "name": "컴퓨터구조", "code": "4190.308", "credits": 3 },
-        { "name": "시스템프로그래밍", "code": "M1522.000800", "credits": 3 },
-        { "name": "알고리즘", "code": "4190.407", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0, "recog_max": 6,
+      "required": {
+        "all": [
+          {
+            "name": "이산수학",
+            "code": "4190.101",
+            "credits": 3
+          },
+          {
+            "name": "논리설계",
+            "code": "M1522.000700",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터프로그래밍",
+            "code": "M1522.000600",
+            "credits": 3
+          },
+          {
+            "name": "자료구조",
+            "code": "M1522.000900",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터구조",
+            "code": "4190.308",
+            "credits": 3
+          },
+          {
+            "name": "시스템프로그래밍",
+            "code": "M1522.000800",
+            "credits": 3
+          },
+          {
+            "name": "알고리즘",
+            "code": "4190.407",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 6,
       "required_credits": 21,
-      "required": { "all": [
-        { "name": "이산수학", "code": "4190.101", "credits": 3 },
-        { "name": "논리설계", "code": "M1522.000700", "credits": 3 },
-        { "name": "컴퓨터프로그래밍", "code": "M1522.000600", "credits": 3 },
-        { "name": "자료구조", "code": "M1522.000900", "credits": 3 },
-        { "name": "컴퓨터구조", "code": "4190.308", "credits": 3 },
-        { "name": "시스템프로그래밍", "code": "M1522.000800", "credits": 3 },
-        { "name": "알고리즘", "code": "4190.407", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0, "recog_max": 0,
+      "required": {
+        "all": [
+          {
+            "name": "이산수학",
+            "code": "4190.101",
+            "credits": 3
+          },
+          {
+            "name": "논리설계",
+            "code": "M1522.000700",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터프로그래밍",
+            "code": "M1522.000600",
+            "credits": 3
+          },
+          {
+            "name": "자료구조",
+            "code": "M1522.000900",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터구조",
+            "code": "4190.308",
+            "credits": 3
+          },
+          {
+            "name": "시스템프로그래밍",
+            "code": "M1522.000800",
+            "credits": 3
+          },
+          {
+            "name": "알고리즘",
+            "code": "4190.407",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 0,
       "required_credits": 9,
-      "required": { "min_courses": 3, "min_credits": 9, "pool": [
-        { "name": "자료구조", "code": "M1522.000900", "credits": 3 },
-        { "name": "컴퓨터구조", "code": "4190.308", "credits": 3 },
-        { "name": "시스템프로그래밍", "code": "M1522.000800", "credits": 3 },
-        { "name": "알고리즘", "code": "4190.407", "credits": 3 }
-      ] } }
+      "required": {
+        "min_courses": 3,
+        "min_credits": 9,
+        "pool": [
+          {
+            "name": "자료구조",
+            "code": "M1522.000900",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터구조",
+            "code": "4190.308",
+            "credits": 3
+          },
+          {
+            "name": "시스템프로그래밍",
+            "code": "M1522.000800",
+            "credits": 3
+          },
+          {
+            "name": "알고리즘",
+            "code": "4190.407",
+            "credits": 3
+          }
+        ]
+      }
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

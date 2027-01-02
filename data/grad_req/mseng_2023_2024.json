@@ -14,7 +14,14 @@
   "major_double_credits": 39,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_required_match": { "departments": ["재료공학부"], "classifications": ["전필"] },
+  "major_required_match": {
+    "departments": [
+      "재료공학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_select_match": {
     "departments": [
       "재료공학부"
@@ -74,5 +81,11 @@
     "외국어진행강좌: 전공 1과목 포함 3과목 이상(공대 규정).",
     "공과대학 공통과목 3학점(전필 인정).",
     "전공필수: course-offerings의 * 표시 코드 일부만 확보(재료공학원리 445.102A·재료공학 445.206 등). 전필 학점·전체 집합이 사이트 미게시 → required.all 생략, required_credits 미설정. 실값은 학과 졸업규정/요람 확인 필요."
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

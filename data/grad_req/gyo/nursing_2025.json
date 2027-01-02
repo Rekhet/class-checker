@@ -49,7 +49,18 @@
         "w_tech",
         "w_life"
       ],
-      "pick_min_areas": 3
+      "pick_min_areas": 3,
+      "area_min": [
+        {
+          "label": "인간의 이해와 사회 분석",
+          "areas": [
+            "human",
+            "w_pol",
+            "w_soc"
+          ],
+          "min": 3
+        }
+      ]
     },
     {
       "key": "veritas",

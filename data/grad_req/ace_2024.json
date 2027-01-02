@@ -1,8 +1,10 @@
 {
   "id": "ace_2024",
   "major": "첨단융합학부",
-  "college": "학부대학",
-  "batch": ["2024"],
+  "college": "첨단융합학부",
+  "batch": [
+    "2024"
+  ],
   "track": "단일전공",
   "source": "서울대학교-첨단융합학부-전공-이수-및-졸업-규정2026.3.6.pdf (2024학번~ 적용) + 전공선택-지침2026.4.10.pdf (snuti.snu.ac.kr/규정/). 상세: _scrape/soc.md, _scrape/peryear_soc.md | 2024 batch: OLD 공통교육과정(학문의 기초/세계). 2023학번 미존재(2024 신설 학부). liberaledu_2024.pdf.",
   "total_credits": 130,
@@ -11,13 +13,81 @@
   "major_double_credits": 39,
   "minor_credits": 24,
   "english_min_courses": 1,
-  "major_select_match": { "departments": ["첨단융합학부"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["첨단융합학부"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "첨단융합학부"
+    ],
+    "classifications": [
+      "전선"
+    ],
+    "code_prefixes": [
+      "M3632.",
+      "M3633.",
+      "M3634.",
+      "M3635.",
+      "M3636.",
+      "M3637.",
+      "M3638.",
+      "M3639."
+    ],
+    "colleges": [
+      "첨단융합학부"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "첨단융합학부"
+    ],
+    "classifications": [
+      "전필"
+    ],
+    "code_prefixes": [
+      "M3632.",
+      "M3633.",
+      "M3634.",
+      "M3635.",
+      "M3636.",
+      "M3637.",
+      "M3638.",
+      "M3639."
+    ],
+    "colleges": [
+      "첨단융합학부"
+    ]
+  },
   "tracks": [
-    { "key": "single", "name": "단일전공", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 6 },
-    { "key": "multi", "name": "다른전공 병행(주전공 다전공)", "major_min_credits": 48, "general": true, "select_min": 0, "required_credits": 6 },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0, "required_credits": 6 },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0, "required_credits": 6 }
+    {
+      "key": "single",
+      "name": "단일전공",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6
+    },
+    {
+      "key": "multi",
+      "name": "다른전공 병행(주전공 다전공)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 0
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 ace_2022(OLD 공통교육과정: 학문의 기초/세계). 등록 8~16회. 졸업논문(또는 보고서 대체) 제출. 교과인증과정 1개 이상(기술창업/창의연구/정책리더십).",

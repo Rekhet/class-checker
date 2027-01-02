@@ -14,7 +14,14 @@
   "major_double_credits": 39,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_required_match": { "departments": ["원자핵공학과"], "classifications": ["전필"] },
+  "major_required_match": {
+    "departments": [
+      "원자핵공학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_select_match": {
     "departments": [
       "원자핵공학과"
@@ -63,5 +70,11 @@
     "외국어진행강좌: 전공 1과목 포함 3과목 이상(2025학번~ 권장).",
     "이수안내 최신 게시 = 2025학번(2026 미게시). batch에 2025·2026 포함하되 2025 기준값 사용.",
     "전공필수: 이수안내 PDF가 전공 총학점·학과개설 하한만 명시하고 전필 과목 코드/학점을 분리 게시하지 않음 → required.all 생략, required_credits 미설정. 전필 식별은 카탈로그(원자핵공학과·전필)에서 파생."
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

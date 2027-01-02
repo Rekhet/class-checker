@@ -276,9 +276,8 @@
       "major_min_credits": 30,
       "general": false,
       "select_min": 0,
-      "required": {
-        "all": []
-      }
+      "required": null,
+      "required_credits": 0
     }
   ],
   "notes": [

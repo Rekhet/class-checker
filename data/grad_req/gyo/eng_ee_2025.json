@@ -61,8 +61,12 @@
         "w_hist",
         "human",
         "w_pol",
-        "w_soc"
-      ]
+        "w_soc",
+        "scisense",
+        "w_tech",
+        "w_life"
+      ],
+      "pick_min_areas": 3
     },
     {
       "key": "veritas",

@@ -2,7 +2,10 @@
   "id": "socedu_2026",
   "major": "사회교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://socialedu.snu.ac.kr/sub_department/{major.php,dubmajor.php} (주전공·이수표준형태 `*`전필 · 복수·부전공) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,69 +14,290 @@
   "major_double_credits": 52,
   "minor_credits": 30,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["사회교육과"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "사회교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "정치와 사회", "code": "M1855.001500" },
-    { "name": "일반사회교육론", "code": "711.116" },
-    { "name": "경제와 사회", "code": "M1855.001600" },
-    { "name": "인간과 사회", "code": "711.241A" },
-    { "name": "시민교육과 사회윤리", "code": "711.476" },
-    { "name": "사회과학방법론", "code": "711.479" },
-    { "name": "통합사회교육론", "code": "M1855.001200" },
-    { "name": "사회과교재연구 및 지도법", "code": "711.302" },
-    { "name": "사회문화교육연습", "code": "711.373" }
+    {
+      "name": "정치와 사회",
+      "code": "M1855.001500"
+    },
+    {
+      "name": "일반사회교육론",
+      "code": "711.116"
+    },
+    {
+      "name": "경제와 사회",
+      "code": "M1855.001600"
+    },
+    {
+      "name": "인간과 사회",
+      "code": "711.241A"
+    },
+    {
+      "name": "시민교육과 사회윤리",
+      "code": "711.476"
+    },
+    {
+      "name": "사회과학방법론",
+      "code": "711.479"
+    },
+    {
+      "name": "통합사회교육론",
+      "code": "M1855.001200"
+    },
+    {
+      "name": "사회과교재연구 및 지도법",
+      "code": "711.302"
+    },
+    {
+      "name": "사회문화교육연습",
+      "code": "711.373"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "정치와 사회", "code": "M1855.001500", "credits": 3 },
-        { "name": "일반사회교육론", "code": "711.116", "credits": 3 },
-        { "name": "경제와 사회", "code": "M1855.001600", "credits": 3 },
-        { "name": "인간과 사회", "code": "711.241A", "credits": 3 },
-        { "name": "시민교육과 사회윤리", "code": "711.476", "credits": 3 },
-        { "name": "사회과학방법론", "code": "711.479", "credits": 3 },
-        { "name": "통합사회교육론", "code": "M1855.001200", "credits": 3 },
-        { "name": "사회과교재연구 및 지도법", "code": "711.302", "credits": 3 },
-        { "name": "사회문화교육연습", "code": "711.373", "credits": 3 },
-        { "name": "시민교육과 헌법", "code": "711.275", "credits": 3 },
-        { "name": "정치교육론", "code": "711.276A", "credits": 3 },
-        { "name": "법교육연습", "code": "711.382A", "credits": 3 },
-        { "name": "경제교육연습", "code": "711.384", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "정치와 사회", "code": "M1855.001500", "credits": 3 },
-        { "name": "일반사회교육론", "code": "711.116", "credits": 3 },
-        { "name": "경제와 사회", "code": "M1855.001600", "credits": 3 },
-        { "name": "인간과 사회", "code": "711.241A", "credits": 3 },
-        { "name": "시민교육과 사회윤리", "code": "711.476", "credits": 3 },
-        { "name": "사회과학방법론", "code": "711.479", "credits": 3 },
-        { "name": "통합사회교육론", "code": "M1855.001200", "credits": 3 },
-        { "name": "사회과교재연구 및 지도법", "code": "711.302", "credits": 3 },
-        { "name": "사회문화교육연습", "code": "711.373", "credits": 3 },
-        { "name": "시민교육과 헌법", "code": "711.275", "credits": 3 },
-        { "name": "정치교육론", "code": "711.276A", "credits": 3 },
-        { "name": "법교육연습", "code": "711.382A", "credits": 3 },
-        { "name": "경제교육연습", "code": "711.384", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0,
-      "required": { "all": [
-        { "name": "정치와 사회", "code": "M1855.001500", "credits": 3 },
-        { "name": "일반사회교육론", "code": "711.116", "credits": 3 },
-        { "name": "경제와 사회", "code": "M1855.001600", "credits": 3 },
-        { "name": "인간과 사회", "code": "711.241A", "credits": 3 },
-        { "name": "시민교육과 사회윤리", "code": "711.476", "credits": 3 },
-        { "name": "사회과학방법론", "code": "711.479", "credits": 3 },
-        { "name": "통합사회교육론", "code": "M1855.001200", "credits": 3 },
-        { "name": "사회과교재연구 및 지도법", "code": "711.302", "credits": 3 },
-        { "name": "사회문화교육연습", "code": "711.373", "credits": 3 },
-        { "name": "시민교육과 헌법", "code": "711.275", "credits": 3 },
-        { "name": "정치교육론", "code": "711.276A", "credits": 3 },
-        { "name": "법교육연습", "code": "711.382A", "credits": 3 },
-        { "name": "경제교육연습", "code": "711.384", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 30, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "정치와 사회",
+            "code": "M1855.001500",
+            "credits": 3
+          },
+          {
+            "name": "일반사회교육론",
+            "code": "711.116",
+            "credits": 3
+          },
+          {
+            "name": "경제와 사회",
+            "code": "M1855.001600",
+            "credits": 3
+          },
+          {
+            "name": "인간과 사회",
+            "code": "711.241A",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 사회윤리",
+            "code": "711.476",
+            "credits": 3
+          },
+          {
+            "name": "사회과학방법론",
+            "code": "711.479",
+            "credits": 3
+          },
+          {
+            "name": "통합사회교육론",
+            "code": "M1855.001200",
+            "credits": 3
+          },
+          {
+            "name": "사회과교재연구 및 지도법",
+            "code": "711.302",
+            "credits": 3
+          },
+          {
+            "name": "사회문화교육연습",
+            "code": "711.373",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 헌법",
+            "code": "711.275",
+            "credits": 3
+          },
+          {
+            "name": "정치교육론",
+            "code": "711.276A",
+            "credits": 3
+          },
+          {
+            "name": "법교육연습",
+            "code": "711.382A",
+            "credits": 3
+          },
+          {
+            "name": "경제교육연습",
+            "code": "711.384",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "정치와 사회",
+            "code": "M1855.001500",
+            "credits": 3
+          },
+          {
+            "name": "일반사회교육론",
+            "code": "711.116",
+            "credits": 3
+          },
+          {
+            "name": "경제와 사회",
+            "code": "M1855.001600",
+            "credits": 3
+          },
+          {
+            "name": "인간과 사회",
+            "code": "711.241A",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 사회윤리",
+            "code": "711.476",
+            "credits": 3
+          },
+          {
+            "name": "사회과학방법론",
+            "code": "711.479",
+            "credits": 3
+          },
+          {
+            "name": "통합사회교육론",
+            "code": "M1855.001200",
+            "credits": 3
+          },
+          {
+            "name": "사회과교재연구 및 지도법",
+            "code": "711.302",
+            "credits": 3
+          },
+          {
+            "name": "사회문화교육연습",
+            "code": "711.373",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 헌법",
+            "code": "711.275",
+            "credits": 3
+          },
+          {
+            "name": "정치교육론",
+            "code": "711.276A",
+            "credits": 3
+          },
+          {
+            "name": "법교육연습",
+            "code": "711.382A",
+            "credits": 3
+          },
+          {
+            "name": "경제교육연습",
+            "code": "711.384",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "정치와 사회",
+            "code": "M1855.001500",
+            "credits": 3
+          },
+          {
+            "name": "일반사회교육론",
+            "code": "711.116",
+            "credits": 3
+          },
+          {
+            "name": "경제와 사회",
+            "code": "M1855.001600",
+            "credits": 3
+          },
+          {
+            "name": "인간과 사회",
+            "code": "711.241A",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 사회윤리",
+            "code": "711.476",
+            "credits": 3
+          },
+          {
+            "name": "사회과학방법론",
+            "code": "711.479",
+            "credits": 3
+          },
+          {
+            "name": "통합사회교육론",
+            "code": "M1855.001200",
+            "credits": 3
+          },
+          {
+            "name": "사회과교재연구 및 지도법",
+            "code": "711.302",
+            "credits": 3
+          },
+          {
+            "name": "사회문화교육연습",
+            "code": "711.373",
+            "credits": 3
+          },
+          {
+            "name": "시민교육과 헌법",
+            "code": "711.275",
+            "credits": 3
+          },
+          {
+            "name": "정치교육론",
+            "code": "711.276A",
+            "credits": 3
+          },
+          {
+            "name": "법교육연습",
+            "code": "711.382A",
+            "credits": 3
+          },
+          {
+            "name": "경제교육연습",
+            "code": "711.384",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 30,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

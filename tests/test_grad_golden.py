@@ -59,6 +59,15 @@ async () => {
                    ...(spec.major_required_match?.departments || [])];
     const req = new Set([...required.map((c) => c.code),
       ...((track.required && track.required.all) || []).map((c) => c.code)].filter(Boolean));
+    for (const g of [...((track.required && track.required.groups) || []),
+                     ...((track.required && track.required.choose) || [])]) {
+      const need = g.min_courses ?? (g.pool || []).length;
+      let added = 0;
+      for (const c of (g.pool || [])) {
+        if (added >= need) break;
+        if (c.code && byCode.has(c.code)) { req.add(c.code); added++; }
+      }
+    }
     const reqRows = [...req].map((code) => byCode.get(code)).filter(Boolean).map(asRow);
     // 전공선택 alone up to the track's whole 전공 minimum: generous on purpose,
     // so the credit bars are met whenever the catalog offers enough courses
@@ -67,7 +76,7 @@ async () => {
     for (const c of byCode.values()) {
       if (cr >= (track.major_min_credits || 0) + 3) break;
       if (req.has(c.sbjt_cd) || !(c.classification || []).includes("전선")) continue;
-      if (!depts.some((d) => (c.department || "").includes(d))) continue;
+      if (!_matchesDeptRule(c, spec.major_select_match) && !_matchesDeptRule(c, spec.major_required_match)) continue;
       sel.push(asRow(c)); cr += Number(c.credits) || 0;
     }
     // "graduate": each 교양 bucket filled from its own areas (round-robin, so

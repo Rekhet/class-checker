@@ -2,7 +2,10 @@
   "id": "me_2026",
   "major": "기계공학부",
   "college": "공과대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "me.snu.ac.kr/학부-졸업규정/?mod=document&uid=21580 첨부 PDF(SNU_ME_학부졸업이수규정_2026공지용260204.pdf, 6p, kboard nonce). 상세: _scrape/eng_browser.md + _scrape/review_r2.md",
   "total_credits": 130,
@@ -12,74 +15,251 @@
   "minor_credits": 48,
   "english_min_courses": 3,
   "external_recognition": {
-    "code_prefixes": ["400.", "M2177."],
-    "colleges": ["공과대학", "자연과학대학"],
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ],
+    "colleges": [
+      "공과대학",
+      "자연과학대학"
+    ],
     "courses": [
-      {"code":"251.204A","name":"중급회계1","dept":"경영학과"},
-      {"code":"251.205","name":"회계원리","dept":"경영학과"},
-      {"code":"M1338.004000","name":"조직행동론","dept":"경영학과"},
-      {"code":"251.209","name":"조직행위론","dept":"경영학과"},
-      {"code":"M1338.004100","name":"조직이론","dept":"경영학과"},
-      {"code":"251.301","name":"재무관리","dept":"경영학과"},
-      {"code":"251.303","name":"인사관리","dept":"경영학과"},
-      {"code":"251.321","name":"마케팅관리","dept":"경영학과"},
-      {"code":"251.322","name":"국제경영","dept":"경영학과"},
-      {"code":"251.332","name":"현대경영이론","dept":"경영학과"}
+      {
+        "code": "251.204A",
+        "name": "중급회계1",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.205",
+        "name": "회계원리",
+        "dept": "경영학과"
+      },
+      {
+        "code": "M1338.004000",
+        "name": "조직행동론",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.209",
+        "name": "조직행위론",
+        "dept": "경영학과"
+      },
+      {
+        "code": "M1338.004100",
+        "name": "조직이론",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.301",
+        "name": "재무관리",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.303",
+        "name": "인사관리",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.321",
+        "name": "마케팅관리",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.322",
+        "name": "국제경영",
+        "dept": "경영학과"
+      },
+      {
+        "code": "251.332",
+        "name": "현대경영이론",
+        "dept": "경영학과"
+      }
     ],
     "approval_max_credits": 15
   },
-  "major_required_match": { "departments": ["기계공학부"], "classifications": ["전필"] },
-  "major_select_match": { "departments": ["기계공학부"], "classifications": ["전선"] },
+  "major_required_match": {
+    "departments": [
+      "기계공학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
+  "major_select_match": {
+    "departments": [
+      "기계공학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "기계시스템 설계와 로봇 프로그래밍의 기초", "code": "M3228.001300" },
-    { "name": "고체역학", "code": "M2794.001000" },
-    { "name": "열역학", "code": "M2794.001100" },
-    { "name": "동역학", "code": "M2794.001200" },
-    { "name": "유체역학", "code": "M2794.001300" },
-    { "name": "기계공학실험", "code": "M2794.013200" }
+    {
+      "name": "기계시스템 설계와 로봇 프로그래밍의 기초",
+      "code": "M3228.001300"
+    },
+    {
+      "name": "고체역학",
+      "code": "M2794.001000"
+    },
+    {
+      "name": "열역학",
+      "code": "M2794.001100"
+    },
+    {
+      "name": "동역학",
+      "code": "M2794.001200"
+    },
+    {
+      "name": "유체역학",
+      "code": "M2794.001300"
+    },
+    {
+      "name": "기계공학실험",
+      "code": "M2794.013200"
+    }
   ],
   "dept_required_general": [],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 62, "general": true, "select_min": 0, "recog_max": 15,
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 62,
+      "general": true,
+      "select_min": 0,
+      "recog_max": 15,
       "required_credits": 18,
-      "required": { "all": [
-        { "name": "기계시스템 설계와 로봇 프로그래밍의 기초", "code": "M3228.001300", "credits": 3 },
-        { "name": "고체역학", "code": "M2794.001000", "credits": 3 },
-        { "name": "열역학", "code": "M2794.001100", "credits": 3 },
-        { "name": "동역학", "code": "M2794.001200", "credits": 3 },
-        { "name": "유체역학", "code": "M2794.001300", "credits": 3 },
-        { "name": "기계공학실험", "code": "M2794.013200", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 45, "general": true, "select_min": 0, "recog_max": 15,
+      "required": {
+        "all": [
+          {
+            "name": "기계시스템 설계와 로봇 프로그래밍의 기초",
+            "code": "M3228.001300",
+            "credits": 3
+          },
+          {
+            "name": "고체역학",
+            "code": "M2794.001000",
+            "credits": 3
+          },
+          {
+            "name": "열역학",
+            "code": "M2794.001100",
+            "credits": 3
+          },
+          {
+            "name": "동역학",
+            "code": "M2794.001200",
+            "credits": 3
+          },
+          {
+            "name": "유체역학",
+            "code": "M2794.001300",
+            "credits": 3
+          },
+          {
+            "name": "기계공학실험",
+            "code": "M2794.013200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 45,
+      "general": true,
+      "select_min": 0,
+      "recog_max": 15,
       "required_credits": 18,
-      "required": { "all": [
-        { "name": "기계시스템 설계와 로봇 프로그래밍의 기초", "code": "M3228.001300", "credits": 3 },
-        { "name": "고체역학", "code": "M2794.001000", "credits": 3 },
-        { "name": "열역학", "code": "M2794.001100", "credits": 3 },
-        { "name": "동역학", "code": "M2794.001200", "credits": 3 },
-        { "name": "유체역학", "code": "M2794.001300", "credits": 3 },
-        { "name": "기계공학실험", "code": "M2794.013200", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 45, "general": false, "select_min": 0, "recog_max": 0,
+      "required": {
+        "all": [
+          {
+            "name": "기계시스템 설계와 로봇 프로그래밍의 기초",
+            "code": "M3228.001300",
+            "credits": 3
+          },
+          {
+            "name": "고체역학",
+            "code": "M2794.001000",
+            "credits": 3
+          },
+          {
+            "name": "열역학",
+            "code": "M2794.001100",
+            "credits": 3
+          },
+          {
+            "name": "동역학",
+            "code": "M2794.001200",
+            "credits": 3
+          },
+          {
+            "name": "유체역학",
+            "code": "M2794.001300",
+            "credits": 3
+          },
+          {
+            "name": "기계공학실험",
+            "code": "M2794.013200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 0,
       "required_credits": 18,
-      "required": { "all": [
-        { "name": "기계시스템 설계와 로봇 프로그래밍의 기초", "code": "M3228.001300", "credits": 3 },
-        { "name": "고체역학", "code": "M2794.001000", "credits": 3 },
-        { "name": "열역학", "code": "M2794.001100", "credits": 3 },
-        { "name": "동역학", "code": "M2794.001200", "credits": 3 },
-        { "name": "유체역학", "code": "M2794.001300", "credits": 3 },
-        { "name": "기계공학실험", "code": "M2794.013200", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 48, "general": false, "select_min": 0, "recog_max": 0,
-      "required_credits": 18,
-      "required": { "all": [
-        { "name": "기계시스템 설계와 로봇 프로그래밍의 기초", "code": "M3228.001300", "credits": 3 },
-        { "name": "고체역학", "code": "M2794.001000", "credits": 3 },
-        { "name": "열역학", "code": "M2794.001100", "credits": 3 },
-        { "name": "동역학", "code": "M2794.001200", "credits": 3 },
-        { "name": "유체역학", "code": "M2794.001300", "credits": 3 },
-        { "name": "기계공학실험", "code": "M2794.013200", "credits": 3 }
-      ] } }
+      "required": {
+        "all": [
+          {
+            "name": "기계시스템 설계와 로봇 프로그래밍의 기초",
+            "code": "M3228.001300",
+            "credits": 3
+          },
+          {
+            "name": "고체역학",
+            "code": "M2794.001000",
+            "credits": 3
+          },
+          {
+            "name": "열역학",
+            "code": "M2794.001100",
+            "credits": 3
+          },
+          {
+            "name": "동역학",
+            "code": "M2794.001200",
+            "credits": 3
+          },
+          {
+            "name": "유체역학",
+            "code": "M2794.001300",
+            "credits": 3
+          },
+          {
+            "name": "기계공학실험",
+            "code": "M2794.013200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "recog_max": 0,
+      "required_credits": 0,
+      "required": null
+    }
   ],
   "notes": [
     "졸업 130학점, 교양 49학점 이상, 전체·전공 평점 각 2.0 이상. 2026 신입생부터 적용(이전 학번 종전 규정).",

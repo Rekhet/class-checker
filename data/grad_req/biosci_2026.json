@@ -2,7 +2,10 @@
   "id": "biosci_2026",
   "major": "생명과학부",
   "college": "자연과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://biosci.snu.ac.kr/academics/curriculum/undergraduate (학번별 이수규정) + 자연과학대학 공통교육과정 2026. 상세: _scrape/natsci.md",
   "total_credits": 130,
@@ -11,52 +14,264 @@
   "major_double_credits": 39,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["생명과학부"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "생명과학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "유전학", "code": "300.310" },
-    { "name": "생화학 1: 생체분자의 구조와 기능", "code": "M2173.004600" },
-    { "name": "생화학 2: 물질대사", "code": "M2173.004700" },
-    { "name": "세포생물학", "code": "3346.205" },
-    { "name": "분자생물학", "code": "300.319" },
-    { "name": "생태학", "code": "3346.415" }
+    {
+      "name": "유전학",
+      "code": "300.310"
+    },
+    {
+      "name": "생화학 1: 생체분자의 구조와 기능",
+      "code": "M2173.004600"
+    },
+    {
+      "name": "생화학 2: 물질대사",
+      "code": "M2173.004700"
+    },
+    {
+      "name": "세포생물학",
+      "code": "3346.205"
+    },
+    {
+      "name": "분자생물학",
+      "code": "300.319"
+    },
+    {
+      "name": "생태학",
+      "code": "3346.415"
+    },
+    {
+      "name": "생명과학학위논문연구",
+      "code": "3346.412A",
+      "credits": 1
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 13,
-      "required": { "all": [
-        { "name": "유전학", "code": "300.310", "credits": 3 },
-        { "name": "생화학 1", "code": "M2173.004600", "credits": 3 },
-        { "name": "생화학 2", "code": "M2173.004700", "credits": 3 },
-        { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-        { "name": "분자생물학", "code": "300.319", "credits": 3 },
-        { "name": "생태학", "code": "3346.415", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공)", "major_min_credits": 39, "general": true, "select_min": 0, "required_credits": 13,
-      "required": { "all": [
-        { "name": "유전학", "code": "300.310", "credits": 3 },
-        { "name": "생화학 1", "code": "M2173.004600", "credits": 3 },
-        { "name": "생화학 2", "code": "M2173.004700", "credits": 3 },
-        { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-        { "name": "분자생물학", "code": "300.319", "credits": 3 },
-        { "name": "생태학", "code": "3346.415", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0, "required_credits": 13,
-      "required": { "all": [
-        { "name": "유전학", "code": "300.310", "credits": 3 },
-        { "name": "생화학 1", "code": "M2173.004600", "credits": 3 },
-        { "name": "생화학 2", "code": "M2173.004700", "credits": 3 },
-        { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-        { "name": "분자생물학", "code": "300.319", "credits": 3 },
-        { "name": "생태학", "code": "3346.415", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0, "required_credits": 12,
-      "required": { "all": [
-        { "name": "유전학", "code": "300.310", "credits": 3 },
-        { "name": "생화학 1", "code": "M2173.004600", "credits": 3 },
-        { "name": "생화학 2", "code": "M2173.004700", "credits": 3 },
-        { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-        { "name": "분자생물학", "code": "300.319", "credits": 3 },
-        { "name": "생태학", "code": "3346.415", "credits": 3 }
-      ] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 13,
+      "required": {
+        "all": [
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
+        ],
+        "groups": [
+          {
+            "label": "핵심전필 택4",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "M2173.004600",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "M2173.004700",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 13,
+      "required": {
+        "all": [
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
+        ],
+        "groups": [
+          {
+            "label": "핵심전필 택4",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "M2173.004600",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "M2173.004700",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 13,
+      "required": {
+        "all": [
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
+        ],
+        "groups": [
+          {
+            "label": "핵심전필 택4",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "M2173.004600",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "M2173.004700",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 12,
+      "required": {
+        "all": [],
+        "groups": [
+          {
+            "label": "핵심전필 택4",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "M2173.004600",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "M2173.004700",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
+        ]
+      }
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상, 등록 6회 이상.",

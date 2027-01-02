@@ -2,7 +2,10 @@
   "id": "biosys_2026",
   "major": "바이오시스템·소재학부",
   "college": "농업생명과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://bio4u.snu.ac.kr/교과과정/ (바이오시스템공학, 구코드→신코드 대체표 + * 전필) + /교과과정2/ (바이오소재공학, * 전필). 농생대 공통 130/36/48. 상세: _scrape/agri.md",
   "total_credits": 130,
@@ -11,33 +14,105 @@
   "major_double_credits": 48,
   "minor_credits": 24,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["바이오시스템·소재학부"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["바이오시스템·소재학부"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "바이오시스템·소재학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "바이오시스템·소재학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_required_known": [
-    { "name": "응용해석1", "code": "881.001" },
-    { "name": "공학수학1", "code": "400.001" },
-    { "name": "유기화학", "code": "519.002" },
-    { "name": "바이오시스템공학개론", "code": "5261.223" },
-    { "name": "동역학", "code": "5261.222" },
-    { "name": "유체역학및기계", "code": "5261.226" },
-    { "name": "생체물성공학및실험", "code": "5261.323" },
-    { "name": "전기전자응용및실험", "code": "5261.322" },
-    { "name": "바이오시스템제어및실험", "code": "5261.326" },
-    { "name": "생체운동역학", "code": "5261.421" },
-    { "name": "분석화학", "code": "519.006" },
-    { "name": "바이오소재공학개론", "code": "5262.261" },
-    { "name": "천연고분자과학개론", "code": "5262.262" },
-    { "name": "고분자화학1", "code": "5262.365" },
-    { "name": "바이오표면공학", "code": "5262.371" },
-    { "name": "섬유고분자물리", "code": "5262.368" },
-    { "name": "고분자단백질소재", "code": "5262.376" },
-    { "name": "바이오소재세미나", "code": "5261.476" }
+    {
+      "name": "응용해석1",
+      "code": "881.001"
+    },
+    {
+      "name": "유기화학",
+      "code": "519.002"
+    },
+    {
+      "name": "바이오시스템공학개론",
+      "code": "5261.223"
+    },
+    {
+      "name": "동역학",
+      "code": "5261.222"
+    },
+    {
+      "name": "유체역학및기계",
+      "code": "5261.226"
+    },
+    {
+      "name": "생체물성공학및실험",
+      "code": "5261.323"
+    },
+    {
+      "name": "전기전자응용및실험",
+      "code": "5261.322"
+    },
+    {
+      "name": "바이오시스템제어및실험",
+      "code": "5261.326"
+    },
+    {
+      "name": "분석화학",
+      "code": "M1678.001100"
+    },
+    {
+      "name": "바이오소재공학개론",
+      "code": "5262.261"
+    },
+    {
+      "name": "고분자화학1",
+      "code": "5262.365"
+    },
+    {
+      "name": "바이오소재세미나",
+      "code": "5261.476"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 48, "general": true, "select_min": 0 },
-    { "key": "multi", "name": "주전공(다전공)", "major_min_credits": 48, "general": true, "select_min": 0 },
-    { "key": "double", "name": "복수전공", "major_min_credits": 48, "general": false, "select_min": 0 },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0 }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 48,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 교양 36학점(agri_sci_2025), 주전공 48학점. 전체·주전공·복수·부전공 각 평점 2.0 이상.",

@@ -19,6 +19,14 @@
     ],
     "classifications": [
       "전선"
+    ],
+    "colleges": [
+      "경영대학"
+    ],
+    "code_prefixes": [
+      "251.",
+      "M1338.",
+      "M2171."
     ]
   },
   "major_required_match": {
@@ -27,6 +35,14 @@
     ],
     "classifications": [
       "전필"
+    ],
+    "colleges": [
+      "경영대학"
+    ],
+    "code_prefixes": [
+      "251.",
+      "M1338.",
+      "M2171."
     ]
   },
   "major_required_known": [

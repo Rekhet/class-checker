@@ -160,7 +160,7 @@
     {
       "key": "double",
       "name": "복수전공",
-      "major_min_credits": 45,
+      "major_min_credits": 39,
       "general": false,
       "select_min": 0,
       "recog_max": 0,
@@ -223,11 +223,12 @@
     {
       "key": "minor",
       "name": "부전공",
-      "major_min_credits": 48,
+      "major_min_credits": 21,
       "general": false,
       "select_min": 0,
       "recog_max": 0,
-      "required_credits": 24
+      "required_credits": 12,
+      "required": null
     }
   ],
   "notes": [
@@ -280,5 +281,11 @@
       "name": "전기공학설계프로젝트",
       "code": "430.405"
     }
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

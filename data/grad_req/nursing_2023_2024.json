@@ -18,6 +18,11 @@
     ],
     "classifications": [
       "전선"
+    ],
+    "code_prefixes": [
+      "M1991.",
+      "811.",
+      "M2186."
     ]
   },
   "major_required_known": [],

@@ -2,7 +2,10 @@
   "id": "earthedu2_2026",
   "major": "지구과학교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://earthedu.snu.ac.kr/교과목-개요/ (전공교과목 카탈로그·`*`전필; 이수규정 kBoard JS-block) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,68 +14,289 @@
   "major_double_credits": 52,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["지구과학교육과"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "지구과학교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "고체지구물리학 및 실험1", "code": "721.221" },
-    { "name": "고체지구물리학 및 실험2", "code": "721.222" },
-    { "name": "고체지구과학 및 실험1", "code": "721.263" },
-    { "name": "고체지구과학 및 실험2", "code": "721.264" },
-    { "name": "천체지구과학 및 실험1", "code": "721.266" },
-    { "name": "천체지구과학 및 실험2", "code": "721.267" },
-    { "name": "대기지구과학 및 실험1", "code": "721.311" },
-    { "name": "대기지구과학 및 실험2", "code": "721.312" }
+    {
+      "name": "고체지구물리학 및 실험1",
+      "code": "721.221"
+    },
+    {
+      "name": "고체지구물리학 및 실험2",
+      "code": "721.222"
+    },
+    {
+      "name": "고체지구과학 및 실험1",
+      "code": "721.263"
+    },
+    {
+      "name": "고체지구과학 및 실험2",
+      "code": "721.264"
+    },
+    {
+      "name": "천체지구과학 및 실험1",
+      "code": "721.266"
+    },
+    {
+      "name": "천체지구과학 및 실험2",
+      "code": "721.267"
+    },
+    {
+      "name": "대기지구과학 및 실험1",
+      "code": "721.311"
+    },
+    {
+      "name": "대기지구과학 및 실험2",
+      "code": "721.312"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 39,
-      "required": { "all": [
-        { "name": "고체지구물리학 및 실험1", "code": "721.221", "credits": 3 },
-        { "name": "고체지구물리학 및 실험2", "code": "721.222", "credits": 3 },
-        { "name": "고체지구과학 및 실험1", "code": "721.263", "credits": 3 },
-        { "name": "고체지구과학 및 실험2", "code": "721.264", "credits": 3 },
-        { "name": "천체지구과학 및 실험1", "code": "721.266", "credits": 3 },
-        { "name": "천체지구과학 및 실험2", "code": "721.267", "credits": 3 },
-        { "name": "대기지구과학 및 실험1", "code": "721.311", "credits": 3 },
-        { "name": "대기지구과학 및 실험2", "code": "721.312", "credits": 3 },
-        { "name": "해양지구과학 및 실험1", "code": "721.321", "credits": 3 },
-        { "name": "해양지구과학 및 실험2", "code": "721.322", "credits": 3 },
-        { "name": "지구과학야외실습", "code": "721.451A", "credits": 3 },
-        { "name": "지구과학교육론", "code": "721.471", "credits": 3 },
-        { "name": "지구과학실험 및 탐구지도", "code": "721.480", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0, "required_credits": 39,
-      "required": { "all": [
-        { "name": "고체지구물리학 및 실험1", "code": "721.221", "credits": 3 },
-        { "name": "고체지구물리학 및 실험2", "code": "721.222", "credits": 3 },
-        { "name": "고체지구과학 및 실험1", "code": "721.263", "credits": 3 },
-        { "name": "고체지구과학 및 실험2", "code": "721.264", "credits": 3 },
-        { "name": "천체지구과학 및 실험1", "code": "721.266", "credits": 3 },
-        { "name": "천체지구과학 및 실험2", "code": "721.267", "credits": 3 },
-        { "name": "대기지구과학 및 실험1", "code": "721.311", "credits": 3 },
-        { "name": "대기지구과학 및 실험2", "code": "721.312", "credits": 3 },
-        { "name": "해양지구과학 및 실험1", "code": "721.321", "credits": 3 },
-        { "name": "해양지구과학 및 실험2", "code": "721.322", "credits": 3 },
-        { "name": "지구과학야외실습", "code": "721.451A", "credits": 3 },
-        { "name": "지구과학교육론", "code": "721.471", "credits": 3 },
-        { "name": "지구과학실험 및 탐구지도", "code": "721.480", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0, "required_credits": 39,
-      "required": { "all": [
-        { "name": "고체지구물리학 및 실험1", "code": "721.221", "credits": 3 },
-        { "name": "고체지구물리학 및 실험2", "code": "721.222", "credits": 3 },
-        { "name": "고체지구과학 및 실험1", "code": "721.263", "credits": 3 },
-        { "name": "고체지구과학 및 실험2", "code": "721.264", "credits": 3 },
-        { "name": "천체지구과학 및 실험1", "code": "721.266", "credits": 3 },
-        { "name": "천체지구과학 및 실험2", "code": "721.267", "credits": 3 },
-        { "name": "대기지구과학 및 실험1", "code": "721.311", "credits": 3 },
-        { "name": "대기지구과학 및 실험2", "code": "721.312", "credits": 3 },
-        { "name": "해양지구과학 및 실험1", "code": "721.321", "credits": 3 },
-        { "name": "해양지구과학 및 실험2", "code": "721.322", "credits": 3 },
-        { "name": "지구과학야외실습", "code": "721.451A", "credits": 3 },
-        { "name": "지구과학교육론", "code": "721.471", "credits": 3 },
-        { "name": "지구과학실험 및 탐구지도", "code": "721.480", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 39,
+      "required": {
+        "all": [
+          {
+            "name": "고체지구물리학 및 실험1",
+            "code": "721.221",
+            "credits": 3
+          },
+          {
+            "name": "고체지구물리학 및 실험2",
+            "code": "721.222",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험1",
+            "code": "721.263",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험2",
+            "code": "721.264",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험1",
+            "code": "721.266",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험2",
+            "code": "721.267",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험1",
+            "code": "721.311",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험2",
+            "code": "721.312",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험1",
+            "code": "721.321",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험2",
+            "code": "721.322",
+            "credits": 3
+          },
+          {
+            "name": "지구과학야외실습",
+            "code": "721.451A",
+            "credits": 3
+          },
+          {
+            "name": "지구과학교육론",
+            "code": "721.471",
+            "credits": 3
+          },
+          {
+            "name": "지구과학실험 및 탐구지도",
+            "code": "721.480",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 39,
+      "required": {
+        "all": [
+          {
+            "name": "고체지구물리학 및 실험1",
+            "code": "721.221",
+            "credits": 3
+          },
+          {
+            "name": "고체지구물리학 및 실험2",
+            "code": "721.222",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험1",
+            "code": "721.263",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험2",
+            "code": "721.264",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험1",
+            "code": "721.266",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험2",
+            "code": "721.267",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험1",
+            "code": "721.311",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험2",
+            "code": "721.312",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험1",
+            "code": "721.321",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험2",
+            "code": "721.322",
+            "credits": 3
+          },
+          {
+            "name": "지구과학야외실습",
+            "code": "721.451A",
+            "credits": 3
+          },
+          {
+            "name": "지구과학교육론",
+            "code": "721.471",
+            "credits": 3
+          },
+          {
+            "name": "지구과학실험 및 탐구지도",
+            "code": "721.480",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 39,
+      "required": {
+        "all": [
+          {
+            "name": "고체지구물리학 및 실험1",
+            "code": "721.221",
+            "credits": 3
+          },
+          {
+            "name": "고체지구물리학 및 실험2",
+            "code": "721.222",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험1",
+            "code": "721.263",
+            "credits": 3
+          },
+          {
+            "name": "고체지구과학 및 실험2",
+            "code": "721.264",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험1",
+            "code": "721.266",
+            "credits": 3
+          },
+          {
+            "name": "천체지구과학 및 실험2",
+            "code": "721.267",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험1",
+            "code": "721.311",
+            "credits": 3
+          },
+          {
+            "name": "대기지구과학 및 실험2",
+            "code": "721.312",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험1",
+            "code": "721.321",
+            "credits": 3
+          },
+          {
+            "name": "해양지구과학 및 실험2",
+            "code": "721.322",
+            "credits": 3
+          },
+          {
+            "name": "지구과학야외실습",
+            "code": "721.451A",
+            "credits": 3
+          },
+          {
+            "name": "지구과학교육론",
+            "code": "721.471",
+            "credits": 3
+          },
+          {
+            "name": "지구과학실험 및 탐구지도",
+            "code": "721.480",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

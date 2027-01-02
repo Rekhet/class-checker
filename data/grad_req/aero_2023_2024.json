@@ -14,7 +14,14 @@
   "major_double_credits": 42,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_required_match": { "departments": ["항공우주공학과"], "classifications": ["전필"] },
+  "major_required_match": {
+    "departments": [
+      "항공우주공학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_select_match": {
     "departments": [
       "항공우주공학과"
@@ -63,5 +70,11 @@
     "외국어진행강좌: 전공 1과목 포함 3과목 이상.",
     "공과대학 공통과목 3학점(전필 인정).",
     "전공필수: 학과졸업이수규정 PDF가 전공 총학점만 명시하고 전필 과목 코드/학점을 별도 분리 게시하지 않음 → required.all 생략, required_credits 미설정. 전필 식별은 카탈로그(항공우주공학과·전필)에서 파생."
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

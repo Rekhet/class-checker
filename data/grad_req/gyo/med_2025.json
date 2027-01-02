@@ -53,10 +53,7 @@
         "w_hist",
         "human",
         "w_pol",
-        "w_soc",
-        "scisense",
-        "w_tech",
-        "w_life"
+        "w_soc"
       ],
       "pick_min_areas": 3
     },

@@ -18,6 +18,11 @@
     ],
     "classifications": [
       "전선"
+    ],
+    "code_prefixes": [
+      "M1744.",
+      "552.",
+      "M2180."
     ]
   },
   "major_required_known": [

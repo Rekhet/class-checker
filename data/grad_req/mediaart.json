@@ -2,22 +2,45 @@
   "id": "mediaart",
   "major": "영상매체예술연합전공",
   "college": "연합전공",
-  "batch": ["2023", "2024", "2025", "2026"],
+  "batch": [
+    "2023",
+    "2024",
+    "2025",
+    "2026"
+  ],
   "track": "제2전공",
   "source": "http://art.snu.ac.kr/category/program-in-media-art/?catemenu=Courses&type=major + 상세: _scrape/interdept.md",
   "total_credits": 130,
   "general": null,
   "major_min_credits": 39,
   "english_min_courses": 0,
-  "major_select_match": { "departments": [], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [],
+    "classifications": [
+      "전선"
+    ]
+  },
   "external_recognition": {
     "courses": [
-      { "code": "613.302", "name": "현대매체예술사" }
+      {
+        "code": "613.302",
+        "name": "현대매체예술사"
+      },
+      {
+        "name": "영상미학",
+        "code": "115.402",
+        "dept": "미학과"
+      }
     ],
-    "code_prefixes": ["613."]
+    "code_prefixes": [
+      "613."
+    ]
   },
   "major_required_known": [
-    { "name": "현대매체예술사", "code": "613.302" }
+    {
+      "name": "현대매체예술사",
+      "code": "613.302"
+    }
   ],
   "tracks": [
     {
@@ -26,11 +49,8 @@
       "major_min_credits": 39,
       "general": false,
       "select_min": 0,
-      "required": {
-        "all": [
-          { "name": "현대매체예술사", "code": "613.302", "credits": 3 }
-        ]
-      }
+      "required": null,
+      "required_credits": 0
     }
   ],
   "notes": [
@@ -38,6 +58,7 @@
     "data grade: art.snu.ac.kr 이수표준형태 HTML표. 출처검증 20/20.",
     "전필 1과목(현대매체예술사) — 이수표준형태에서 전필 표기(*) 유일. 학점 미표기, 카탈로그 기준 3학점.",
     "전선은 613.### 영상매체 개설과목. 졸업작품 전시(심사) 필수. 중복인정: 공통 9학점 + 타학과공통 3학점.",
-    "deptless 연합전공: 카탈로그에 본 전공 태그 과목 없음 → 전공학점은 external_recognition으로만 집계. 전필 613.302 + 613. prefix(영상매체 개설과목 전체)로 인정. 상한 없음(cardinal-safe). any_dept 미사용."
+    "deptless 연합전공: 카탈로그에 본 전공 태그 과목 없음 → 전공학점은 external_recognition으로만 집계. 전필 613.302 + 613. prefix(영상매체 개설과목 전체)로 인정. 상한 없음(cardinal-safe). any_dept 미사용.",
+    "613.302(현대매체예술사)는 2025학년도부터 전필→전선 전환(2024 이전 학번만 전필 확인 필요)."
   ]
 }

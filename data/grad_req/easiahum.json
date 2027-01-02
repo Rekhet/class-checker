@@ -2,21 +2,49 @@
   "id": "easiahum",
   "major": "동아시아비교인문학연합전공",
   "college": "연합전공",
-  "batch": ["2023", "2024", "2025", "2026"],
+  "batch": [
+    "2023",
+    "2024",
+    "2025",
+    "2026"
+  ],
   "track": "제2전공",
   "source": "https://easia.snu.ac.kr/이수규정/ + 상세: _scrape/interdept.md",
   "total_credits": 130,
   "general": null,
   "major_min_credits": 39,
   "english_min_courses": 0,
-  "major_select_match": { "departments": [], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [],
+    "classifications": [
+      "전선"
+    ]
+  },
   "external_recognition": {
     "courses": [
-      { "code": "M3563.000100", "name": "동아시아 비교문학론" },
-      { "code": "M3563.000300", "name": "동아시아 비교인문학 연구지도" }
+      {
+        "code": "M3563.000100",
+        "name": "동아시아 비교문학론"
+      },
+      {
+        "code": "M3563.000300",
+        "name": "동아시아 비교인문학 연구지도"
+      }
     ],
-    "code_prefixes": ["M3563."],
-    "colleges": ["인문대학"]
+    "code_prefixes": [
+      "M3563.",
+      "M2927."
+    ],
+    "depts": [
+      "국어국문학과",
+      "중어중문학과",
+      "역사학부",
+      "국사학과",
+      "동양사학과",
+      "철학과",
+      "종교학과",
+      "아시아언어문명학부"
+    ]
   },
   "tracks": [
     {
@@ -27,8 +55,16 @@
       "select_min": 0,
       "required": {
         "all": [
-          { "name": "동아시아 비교문학론", "code": "M3563.000100", "credits": 3 },
-          { "name": "동아시아 비교인문학 연구지도", "code": "M3563.000300", "credits": 3 }
+          {
+            "name": "동아시아 비교문학론",
+            "code": "M3563.000100",
+            "credits": 3
+          },
+          {
+            "name": "동아시아 비교인문학 연구지도",
+            "code": "M3563.000300",
+            "credits": 3
+          }
         ]
       }
     }

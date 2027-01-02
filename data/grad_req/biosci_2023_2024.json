@@ -62,17 +62,50 @@
       "required_credits": 13,
       "required": {
         "all": [
-          { "name": "생명과학학위논문연구", "code": "3346.412A", "credits": 1 }
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
         ],
         "groups": [
-          { "label": "주전공 필수 택4 (6과목 중 4)", "min_courses": 4, "min_credits": 12, "pool": [
-            { "name": "유전학", "code": "300.310", "credits": 3 },
-            { "name": "생화학 1", "code": "300.312", "credits": 3 },
-            { "name": "생화학 2", "code": "300.313", "credits": 3 },
-            { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-            { "name": "분자생물학", "code": "300.319", "credits": 3 },
-            { "name": "생태학", "code": "3346.415", "credits": 3 }
-          ] }
+          {
+            "label": "주전공 필수 택4 (6과목 중 4)",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "300.312",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "300.313",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
         ]
       }
     },
@@ -85,17 +118,50 @@
       "required_credits": 13,
       "required": {
         "all": [
-          { "name": "생명과학학위논문연구", "code": "3346.412A", "credits": 1 }
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
         ],
         "groups": [
-          { "label": "주전공 필수 택4 (6과목 중 4)", "min_courses": 4, "min_credits": 12, "pool": [
-            { "name": "유전학", "code": "300.310", "credits": 3 },
-            { "name": "생화학 1", "code": "300.312", "credits": 3 },
-            { "name": "생화학 2", "code": "300.313", "credits": 3 },
-            { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-            { "name": "분자생물학", "code": "300.319", "credits": 3 },
-            { "name": "생태학", "code": "3346.415", "credits": 3 }
-          ] }
+          {
+            "label": "주전공 필수 택4 (6과목 중 4)",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "300.312",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "300.313",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
         ]
       }
     },
@@ -108,17 +174,50 @@
       "required_credits": 13,
       "required": {
         "all": [
-          { "name": "생명과학학위논문연구", "code": "3346.412A", "credits": 1 }
+          {
+            "name": "생명과학학위논문연구",
+            "code": "3346.412A",
+            "credits": 1
+          }
         ],
         "groups": [
-          { "label": "주전공 필수 택4 (6과목 중 4)", "min_courses": 4, "min_credits": 12, "pool": [
-            { "name": "유전학", "code": "300.310", "credits": 3 },
-            { "name": "생화학 1", "code": "300.312", "credits": 3 },
-            { "name": "생화학 2", "code": "300.313", "credits": 3 },
-            { "name": "세포생물학", "code": "3346.205", "credits": 3 },
-            { "name": "분자생물학", "code": "300.319", "credits": 3 },
-            { "name": "생태학", "code": "3346.415", "credits": 3 }
-          ] }
+          {
+            "label": "주전공 필수 택4 (6과목 중 4)",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "300.312",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "300.313",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
+          }
         ]
       }
     },
@@ -128,38 +227,46 @@
       "major_min_credits": 21,
       "general": false,
       "select_min": 0,
-      "required_credits": 18,
+      "required_credits": 12,
       "required": {
-        "all": [
+        "all": [],
+        "groups": [
           {
-            "name": "유전학",
-            "code": "300.310",
-            "credits": 3
-          },
-          {
-            "name": "생화학 1",
-            "code": "300.312",
-            "credits": 3
-          },
-          {
-            "name": "생화학 2",
-            "code": "300.313",
-            "credits": 3
-          },
-          {
-            "name": "세포생물학",
-            "code": "3346.205",
-            "credits": 3
-          },
-          {
-            "name": "분자생물학",
-            "code": "300.319",
-            "credits": 3
-          },
-          {
-            "name": "생태학",
-            "code": "3346.415",
-            "credits": 3
+            "label": "핵심전필 택4",
+            "min_courses": 4,
+            "min_credits": 12,
+            "pool": [
+              {
+                "name": "유전학",
+                "code": "300.310",
+                "credits": 3
+              },
+              {
+                "name": "생화학 1",
+                "code": "300.312",
+                "credits": 3
+              },
+              {
+                "name": "생화학 2",
+                "code": "300.313",
+                "credits": 3
+              },
+              {
+                "name": "세포생물학",
+                "code": "3346.205",
+                "credits": 3
+              },
+              {
+                "name": "분자생물학",
+                "code": "300.319",
+                "credits": 3
+              },
+              {
+                "name": "생태학",
+                "code": "3346.415",
+                "credits": 3
+              }
+            ]
           }
         ]
       }

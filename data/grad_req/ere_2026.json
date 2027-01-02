@@ -37,21 +37,27 @@
       "major_min_credits": 62,
       "general": true,
       "select_min": 0,
-      "recog_max": 0    },
+      "recog_max": 0,
+      "required_credits": 33
+    },
     {
       "key": "multi",
       "name": "주전공(다전공 병행)",
       "major_min_credits": 45,
       "general": true,
       "select_min": 0,
-      "recog_max": 0    },
+      "recog_max": 0,
+      "required_credits": 33
+    },
     {
       "key": "double",
       "name": "복수전공",
       "major_min_credits": 39,
       "general": false,
       "select_min": 0,
-      "recog_max": 0    },
+      "recog_max": 0,
+      "required_credits": 33
+    },
     {
       "key": "minor",
       "name": "부전공",
@@ -59,7 +65,8 @@
       "general": false,
       "select_min": 0,
       "recog_max": 0,
-      "required_credits": 0    }
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 교양 49학점 이상, 전체·전공 평점 각 2.0 이상.",
@@ -68,5 +75,11 @@
     "공과대학 공통과목 3학점(전필 인정).",
     "졸업논문 필수.",
     "전공필수 33학점: 졸업규정 페이지가 전필 총 33학점만 명시(개별 과목 코드/학점 분리 게시 없음) → required_credits 33 설정, required.all 생략. 전필 식별은 카탈로그(에너지자원공학과·전필)에서 파생. 복수/부전공 required_credits는 내규 미게시 → 0."
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

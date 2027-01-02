@@ -74,28 +74,32 @@
       "name": "주전공(단일전공)",
       "major_min_credits": 60,
       "general": true,
-      "select_min": 0
+      "select_min": 0,
+      "required_credits": 15
     },
     {
       "key": "multi",
       "name": "주전공(다전공)",
       "major_min_credits": 39,
       "general": true,
-      "select_min": 0
+      "select_min": 0,
+      "required_credits": 15
     },
     {
       "key": "double",
       "name": "복수전공",
       "major_min_credits": 39,
       "general": false,
-      "select_min": 0
+      "select_min": 0,
+      "required_credits": 15
     },
     {
       "key": "minor",
       "name": "부전공",
       "major_min_credits": 24,
       "general": false,
-      "select_min": 0
+      "select_min": 0,
+      "required_credits": 0
     }
   ],
   "notes": [

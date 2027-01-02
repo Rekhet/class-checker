@@ -2,7 +2,10 @@
   "id": "pedagogy_2026",
   "major": "교육학과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://learning.snu.ac.kr/학부-교과과정/ (주전공/복수전공 전공학점·전필·영어·교직 인라인) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,21 +14,73 @@
   "major_double_credits": 52,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_required_match": { "departments": ["교육학과"], "classifications": ["전필"] },
-  "major_select_match": { "departments": ["교육학과"], "classifications": ["전선"] },
+  "major_required_match": {
+    "departments": [
+      "교육학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
+  "major_select_match": {
+    "departments": [
+      "교육학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "교육학개론" },
-    { "name": "교육사" }
+    {
+      "name": "교육학개론"
+    },
+    {
+      "name": "교육사"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 62, "general": true, "select_min": 0, "required_credits": 6,
-      "required": { "all": [] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0, "required_credits": 6,
-      "required": { "all": [] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0, "required_credits": 6,
-      "required": { "all": [] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 62,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 6,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 6,
+      "required": {
+        "all": []
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

@@ -2,7 +2,10 @@
   "id": "forestsci_2026",
   "major": "산림과학부",
   "college": "농업생명과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://forestry.snu.ac.kr/ (학부 포털; 산림환경학전공·환경재료과학전공 = 소개 prose만, 교과과정/졸업요건 사이트 미게시). 농생대 공통 130/36/48 적용(baseline). 전필 = cals.snu.ac.kr/교과과정편람 소관. 상세: _scrape/agri.md + _scrape/partial_browser.md",
   "total_credits": 130,
@@ -11,13 +14,55 @@
   "major_double_credits": 48,
   "minor_credits": 24,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["산림과학부"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["산림과학부"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "산림과학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "산림과학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 48, "general": true, "select_min": 0 },
-    { "key": "multi", "name": "주전공(다전공)", "major_min_credits": 48, "general": true, "select_min": 0 },
-    { "key": "double", "name": "복수전공", "major_min_credits": 48, "general": false, "select_min": 0 },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0 }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "major_min_credits": 48,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 48,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 24
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 교양 36학점(agri_sci_2025), 주전공 48학점. 전체·주전공·복수·부전공 각 평점 2.0 이상.",

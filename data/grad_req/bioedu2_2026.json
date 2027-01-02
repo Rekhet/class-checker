@@ -2,7 +2,10 @@
   "id": "bioedu2_2026",
   "major": "생물교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://biologyedu.snu.ac.kr/{생물교육과-교육과정-운영-규정,학번별-필수과목} (졸업·전공·전필 표준형태) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,61 +14,249 @@
   "major_double_credits": 52,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["생물교육과"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "생물교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "식물분류학 및 지도법", "code": "719.231" },
-    { "name": "세포생물학교육", "code": "719.240" },
-    { "name": "생명과학교육론", "code": "M1878.000200" },
-    { "name": "생명과학실험 및 지도법1", "code": "M1878.000700" },
-    { "name": "유전학교육", "code": "719.333" },
-    { "name": "생태학교육", "code": "719.237" },
-    { "name": "발생학교육", "code": "719.334" },
-    { "name": "생명과학실험 및 지도법2", "code": "M1878.000400" },
-    { "name": "탐구학습과 생명과학실험지도", "code": "M1878.000500" },
-    { "name": "생명과학 교재연구 및 지도법", "code": "M1878.000100" }
+    {
+      "name": "식물분류학 및 지도법",
+      "code": "719.231"
+    },
+    {
+      "name": "세포생물학교육",
+      "code": "719.240"
+    },
+    {
+      "name": "생명과학교육론",
+      "code": "M1878.000200"
+    },
+    {
+      "name": "생명과학실험 및 지도법1",
+      "code": "M1878.000700"
+    },
+    {
+      "name": "유전학교육",
+      "code": "719.333"
+    },
+    {
+      "name": "생태학교육",
+      "code": "719.237"
+    },
+    {
+      "name": "발생학교육",
+      "code": "719.334"
+    },
+    {
+      "name": "생명과학실험 및 지도법2",
+      "code": "M1878.000400"
+    },
+    {
+      "name": "탐구학습과 생명과학실험지도",
+      "code": "M1878.000500"
+    },
+    {
+      "name": "생명과학 교재연구 및 지도법",
+      "code": "M1878.000100"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "식물분류학 및 지도법", "code": "719.231", "credits": 3 },
-        { "name": "세포생물학교육", "code": "719.240", "credits": 3 },
-        { "name": "생명과학교육론", "code": "M1878.000200", "credits": 3 },
-        { "name": "생명과학실험 및 지도법1", "code": "M1878.000700", "credits": 2 },
-        { "name": "유전학교육", "code": "719.333", "credits": 3 },
-        { "name": "생태학교육", "code": "719.237", "credits": 3 },
-        { "name": "발생학교육", "code": "719.334", "credits": 3 },
-        { "name": "생명과학실험 및 지도법2", "code": "M1878.000400", "credits": 2 },
-        { "name": "탐구학습과 생명과학실험지도", "code": "M1878.000500", "credits": 3 },
-        { "name": "생명과학 교재연구 및 지도법", "code": "M1878.000100", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "식물분류학 및 지도법", "code": "719.231", "credits": 3 },
-        { "name": "세포생물학교육", "code": "719.240", "credits": 3 },
-        { "name": "생명과학교육론", "code": "M1878.000200", "credits": 3 },
-        { "name": "생명과학실험 및 지도법1", "code": "M1878.000700", "credits": 2 },
-        { "name": "유전학교육", "code": "719.333", "credits": 3 },
-        { "name": "생태학교육", "code": "719.237", "credits": 3 },
-        { "name": "발생학교육", "code": "719.334", "credits": 3 },
-        { "name": "생명과학실험 및 지도법2", "code": "M1878.000400", "credits": 2 },
-        { "name": "탐구학습과 생명과학실험지도", "code": "M1878.000500", "credits": 3 },
-        { "name": "생명과학 교재연구 및 지도법", "code": "M1878.000100", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0,
-      "required": { "all": [
-        { "name": "식물분류학 및 지도법", "code": "719.231", "credits": 3 },
-        { "name": "세포생물학교육", "code": "719.240", "credits": 3 },
-        { "name": "생명과학교육론", "code": "M1878.000200", "credits": 3 },
-        { "name": "생명과학실험 및 지도법1", "code": "M1878.000700", "credits": 2 },
-        { "name": "유전학교육", "code": "719.333", "credits": 3 },
-        { "name": "생태학교육", "code": "719.237", "credits": 3 },
-        { "name": "발생학교육", "code": "719.334", "credits": 3 },
-        { "name": "생명과학실험 및 지도법2", "code": "M1878.000400", "credits": 2 },
-        { "name": "탐구학습과 생명과학실험지도", "code": "M1878.000500", "credits": 3 },
-        { "name": "생명과학 교재연구 및 지도법", "code": "M1878.000100", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "식물분류학 및 지도법",
+            "code": "719.231",
+            "credits": 3
+          },
+          {
+            "name": "세포생물학교육",
+            "code": "719.240",
+            "credits": 3
+          },
+          {
+            "name": "생명과학교육론",
+            "code": "M1878.000200",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법1",
+            "code": "M1878.000700",
+            "credits": 2
+          },
+          {
+            "name": "유전학교육",
+            "code": "719.333",
+            "credits": 3
+          },
+          {
+            "name": "생태학교육",
+            "code": "719.237",
+            "credits": 3
+          },
+          {
+            "name": "발생학교육",
+            "code": "719.334",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법2",
+            "code": "M1878.000400",
+            "credits": 2
+          },
+          {
+            "name": "탐구학습과 생명과학실험지도",
+            "code": "M1878.000500",
+            "credits": 3
+          },
+          {
+            "name": "생명과학 교재연구 및 지도법",
+            "code": "M1878.000100",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "식물분류학 및 지도법",
+            "code": "719.231",
+            "credits": 3
+          },
+          {
+            "name": "세포생물학교육",
+            "code": "719.240",
+            "credits": 3
+          },
+          {
+            "name": "생명과학교육론",
+            "code": "M1878.000200",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법1",
+            "code": "M1878.000700",
+            "credits": 2
+          },
+          {
+            "name": "유전학교육",
+            "code": "719.333",
+            "credits": 3
+          },
+          {
+            "name": "생태학교육",
+            "code": "719.237",
+            "credits": 3
+          },
+          {
+            "name": "발생학교육",
+            "code": "719.334",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법2",
+            "code": "M1878.000400",
+            "credits": 2
+          },
+          {
+            "name": "탐구학습과 생명과학실험지도",
+            "code": "M1878.000500",
+            "credits": 3
+          },
+          {
+            "name": "생명과학 교재연구 및 지도법",
+            "code": "M1878.000100",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "식물분류학 및 지도법",
+            "code": "719.231",
+            "credits": 3
+          },
+          {
+            "name": "세포생물학교육",
+            "code": "719.240",
+            "credits": 3
+          },
+          {
+            "name": "생명과학교육론",
+            "code": "M1878.000200",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법1",
+            "code": "M1878.000700",
+            "credits": 2
+          },
+          {
+            "name": "유전학교육",
+            "code": "719.333",
+            "credits": 3
+          },
+          {
+            "name": "생태학교육",
+            "code": "719.237",
+            "credits": 3
+          },
+          {
+            "name": "발생학교육",
+            "code": "719.334",
+            "credits": 3
+          },
+          {
+            "name": "생명과학실험 및 지도법2",
+            "code": "M1878.000400",
+            "credits": 2
+          },
+          {
+            "name": "탐구학습과 생명과학실험지도",
+            "code": "M1878.000500",
+            "credits": 3
+          },
+          {
+            "name": "생명과학 교재연구 및 지도법",
+            "code": "M1878.000100",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

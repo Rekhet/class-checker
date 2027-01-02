@@ -22,31 +22,43 @@
       "전선"
     ]
   },
-  "external_recognition": { "colleges": ["자연과학대학", "공과대학"], "approval_max_credits": 15 },
+  "external_recognition": {
+    "colleges": [
+      "자연과학대학",
+      "공과대학"
+    ],
+    "approval_max_credits": 15
+  },
   "major_required_known": [
     {
       "name": "항성과 항성계",
-      "code": "300.215"
+      "code": "300.215",
+      "credits": 3
     },
     {
       "name": "은하와 우주",
-      "code": "300.218"
+      "code": "300.218",
+      "credits": 3
     },
     {
       "name": "천문관측 및 실험 1",
-      "code": "3345.319"
+      "code": "3345.319",
+      "credits": 3
     },
     {
       "name": "천문관측 및 실험 2",
-      "code": "3345.320"
+      "code": "3345.320",
+      "credits": 3
     },
     {
       "name": "천체물리학개론 1",
-      "code": "3345.322"
+      "code": "3345.322",
+      "credits": 3
     },
     {
       "name": "천체물리학개론 2",
-      "code": "3345.420"
+      "code": "3345.420",
+      "credits": 3
     }
   ],
   "tracks": [
@@ -152,7 +164,8 @@
       "major_min_credits": 21,
       "general": false,
       "select_min": 0,
-      "recog_max": 0
+      "recog_max": 0,
+      "required_credits": 0
     }
   ],
   "notes": [

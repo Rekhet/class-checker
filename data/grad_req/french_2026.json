@@ -45,21 +45,44 @@
       "select_min": 0,
       "required_credits": 9,
       "required": {
-        "all": [
+        "all": [],
+        "groups": [
           {
-            "name": "프랑스어의 구조와 의미",
-            "code": "M1239.000900",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 입문",
-            "code": "M1239.001000",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 심화",
-            "code": "M1239.001300",
-            "credits": 3
+            "label": "프랑스어·문학 핵심 택3",
+            "min_courses": 3,
+            "min_credits": 9,
+            "pool": [
+              {
+                "name": "프랑스어의 구조와 의미",
+                "code": "M1239.000900",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 입문",
+                "code": "M1239.001000",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 심화",
+                "code": "M1239.001300",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어문법과 작문",
+                "code": "104.228A",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어학개론 2",
+                "code": "104.305",
+                "credits": 3
+              },
+              {
+                "name": "프랑스문학개론 1",
+                "code": "104.316A",
+                "credits": 3
+              }
+            ]
           }
         ]
       }
@@ -72,21 +95,44 @@
       "select_min": 0,
       "required_credits": 9,
       "required": {
-        "all": [
+        "all": [],
+        "groups": [
           {
-            "name": "프랑스어의 구조와 의미",
-            "code": "M1239.000900",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 입문",
-            "code": "M1239.001000",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 심화",
-            "code": "M1239.001300",
-            "credits": 3
+            "label": "프랑스어·문학 핵심 택3",
+            "min_courses": 3,
+            "min_credits": 9,
+            "pool": [
+              {
+                "name": "프랑스어의 구조와 의미",
+                "code": "M1239.000900",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 입문",
+                "code": "M1239.001000",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 심화",
+                "code": "M1239.001300",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어문법과 작문",
+                "code": "104.228A",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어학개론 2",
+                "code": "104.305",
+                "credits": 3
+              },
+              {
+                "name": "프랑스문학개론 1",
+                "code": "104.316A",
+                "credits": 3
+              }
+            ]
           }
         ]
       }
@@ -99,21 +145,44 @@
       "select_min": 0,
       "required_credits": 9,
       "required": {
-        "all": [
+        "all": [],
+        "groups": [
           {
-            "name": "프랑스어의 구조와 의미",
-            "code": "M1239.000900",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 입문",
-            "code": "M1239.001000",
-            "credits": 3
-          },
-          {
-            "name": "프랑스텍스트분석 심화",
-            "code": "M1239.001300",
-            "credits": 3
+            "label": "프랑스어·문학 핵심 택3",
+            "min_courses": 3,
+            "min_credits": 9,
+            "pool": [
+              {
+                "name": "프랑스어의 구조와 의미",
+                "code": "M1239.000900",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 입문",
+                "code": "M1239.001000",
+                "credits": 3
+              },
+              {
+                "name": "프랑스텍스트분석 심화",
+                "code": "M1239.001300",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어문법과 작문",
+                "code": "104.228A",
+                "credits": 3
+              },
+              {
+                "name": "프랑스어학개론 2",
+                "code": "104.305",
+                "credits": 3
+              },
+              {
+                "name": "프랑스문학개론 1",
+                "code": "104.316A",
+                "credits": 3
+              }
+            ]
           }
         ]
       }

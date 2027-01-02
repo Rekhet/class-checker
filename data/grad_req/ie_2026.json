@@ -87,8 +87,8 @@
             "credits": 3
           },
           {
-            "name": "최적화 알고리즘",
-            "code": "M1505.002000",
+            "name": "산업공학의 이해",
+            "code": "406.434",
             "credits": 3
           }
         ]
@@ -150,8 +150,8 @@
             "credits": 3
           },
           {
-            "name": "최적화 알고리즘",
-            "code": "M1505.002000",
+            "name": "산업공학의 이해",
+            "code": "406.434",
             "credits": 3
           }
         ]
@@ -160,11 +160,11 @@
     {
       "key": "double",
       "name": "복수전공",
-      "major_min_credits": 49,
+      "major_min_credits": 39,
       "general": false,
       "select_min": 0,
       "recog_max": 0,
-      "required_credits": 27,
+      "required_credits": 28,
       "required": {
         "all": [
           {
@@ -213,8 +213,8 @@
             "credits": 3
           },
           {
-            "name": "최적화 알고리즘",
-            "code": "M1505.002000",
+            "name": "산업공학의 이해",
+            "code": "406.434",
             "credits": 3
           }
         ]
@@ -277,8 +277,15 @@
       "code": "406.314"
     },
     {
-      "name": "최적화 알고리즘",
-      "code": "M1505.002000"
+      "name": "산업공학의 이해",
+      "code": "406.434",
+      "credits": 3
     }
-  ]
+  ],
+  "external_recognition": {
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
+  }
 }

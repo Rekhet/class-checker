@@ -2,7 +2,9 @@
   "id": "socwelf_2024",
   "major": "사회복지학과",
   "college": "사회과학대학",
-  "batch": ["2024"],
+  "batch": [
+    "2024"
+  ],
   "track": "단일전공",
   "source": "https://socialwelfare.snu.ac.kr/ug-curriculum + /ug-academics (이수학점+전필+표준이수형태). 상세: _scrape/soc.md, _scrape/peryear_soc.md | 2024 batch: OLD 공통교육과정(학문의 기초/세계), 전필 = 2024학번~ set(1과목). liberaledu_2024.pdf.",
   "total_credits": 130,
@@ -11,29 +13,116 @@
   "major_double_credits": 39,
   "minor_credits": 21,
   "english_min_courses": 1,
-  "major_select_match": { "departments": ["사회복지학과"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["사회복지학과"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "사회복지학과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "사회복지학과"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_required_known": [
-    { "name": "인간행동과 사회환경", "code": "209.219" }
+    {
+      "name": "인간행동과 사회환경",
+      "code": "209.219"
+    }
   ],
-  "external_recognition": { "colleges": ["사회과학대학"], "approval_max_credits": 9 },
+  "external_recognition": {
+    "colleges": [
+      "사회과학대학"
+    ],
+    "approval_max_credits": 9,
+    "depts": [
+      "정치외교학부",
+      "경제학부",
+      "사회학과",
+      "인류학과",
+      "심리학과",
+      "지리학과",
+      "언론정보학과"
+    ]
+  },
   "tracks": [
-    { "key": "single", "name": "심화전공(단일전공)", "recog_max": 9, "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "인간행동과 사회환경", "code": "209.219", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공)", "recog_max": 9, "major_min_credits": 39, "general": true, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "인간행동과 사회환경", "code": "209.219", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "recog_max": 9, "major_min_credits": 39, "general": false, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "인간행동과 사회환경", "code": "209.219", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "recog_max": 0, "major_min_credits": 21, "general": false, "select_min": 0, "required_credits": 3,
-      "required": { "all": [
-        { "name": "인간행동과 사회환경", "code": "209.219", "credits": 3 }
-      ] } }
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "recog_max": 9,
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "인간행동과 사회환경",
+            "code": "209.219",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공)",
+      "recog_max": 9,
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "인간행동과 사회환경",
+            "code": "209.219",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "recog_max": 9,
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "인간행동과 사회환경",
+            "code": "209.219",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "recog_max": 0,
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 3,
+      "required": {
+        "all": [
+          {
+            "name": "인간행동과 사회환경",
+            "code": "209.219",
+            "credits": 3
+          }
+        ]
+      }
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

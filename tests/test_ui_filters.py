@@ -211,14 +211,16 @@ class UIFiltersRedesignTests(WebTestCase):
               const rIe = _gradAuditBlock(ieSpec, ieSpec.tracks[0], [], [], { type: 'main', major: '산업공학과', year: '2026' }, 0, ieGyo, ac, ce);
               const ieText = rIe.node.textContent;
 
-              // HST: 식품영양학과 인체생리학(352.216) recognized as 전공선택, and 공학개론(400.013) counted ONLY as 전필 (NOT double-counted in 전선!)
+              // HST: 식품영양학과 인체생리학(352.216) recognized as 전공선택, 공학개론(400.013) + manual 과학기술의학 2 (code:null) counted ONLY as 전필 (NOT double-counted in 전선!)
               const hstSpec = await _loadGradSpec('hst.json');
               const rowsHst = [
                 { name: '기계공학개론', sbjt_cd: '400.013', credits: 3, cls: ['학사', '전선'], dept: '기계공학부', college: '공과대학' },
                 { name: '인체생리학', sbjt_cd: '352.216', credits: 3, cls: ['학사', '전선'], dept: '식품영양학과', college: '생활과학대학' },
+                { name: '과학기술의학 2', sbjt_cd: 'Mmanual1', credits: 3, cls: [], dept: '', college: '' },
               ];
               const rHst = _gradAuditBlock(hstSpec, hstSpec.tracks[0], rowsHst, [], { type: 'union', major: '과학기술의학연합전공', year: '2026' }, 0, null, ac, ce);
               const hstNums = [...rHst.node.querySelectorAll('.gc-num')].map((n) => n.textContent);
+              const hstText = rHst.node.textContent;
               const hstFold = rHst.node.querySelector('.grad-fold')?.textContent || '';
 
               return {
@@ -233,8 +235,11 @@ class UIFiltersRedesignTests(WebTestCase):
                 humJungOk: humText.includes('제2외국어 중급 이상 1/1과목'),
                 ieHasTalk: ieText.includes('말하기와 토론 (3학점)'),
                 hstNums,
+                hstHasAll6Req: hstText.includes('전공필수 (2/6과목 · 18학점)')
+                  && hstText.includes('과학기술의학 1') && hstText.includes('과학기술의학 2')
+                  && hstText.includes('과학기술의학 연구과정 1') && hstText.includes('과학기술의학 연구과정 2'),
                 hstFoldHasPhysio: hstFold.includes('인체생리학'),
-                hstFoldExcludesIntroEng: !hstFold.includes('기계공학개론'),
+                hstFoldExcludesIntroEng: !hstFold.includes('기계공학개론') && !hstFold.includes('과학기술의학 2'),
               };
             }""")
             self.assertEqual(res, {
@@ -248,7 +253,8 @@ class UIFiltersRedesignTests(WebTestCase):
                 "humAdvEngOk": True,
                 "humJungOk": True,
                 "ieHasTalk": True,
-                "hstNums": ["6 / 39학점", "1 / 3과목", "3 / 21학점"],
+                "hstNums": ["9 / 39학점", "2 / 6과목", "3 / 21학점"],
+                "hstHasAll6Req": True,
                 "hstFoldHasPhysio": True,
                 "hstFoldExcludesIntroEng": True,
             })

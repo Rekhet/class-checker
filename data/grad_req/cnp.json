@@ -2,21 +2,67 @@
   "id": "cnp",
   "major": "고전문헌학연계전공",
   "college": "연계전공",
-  "batch": ["2023", "2024", "2025", "2026"],
+  "batch": [
+    "2023",
+    "2024",
+    "2025",
+    "2026"
+  ],
   "track": "제2전공",
   "source": "https://cnp.snu.ac.kr/3272/ + 상세: _scrape/interdept.md",
   "total_credits": 130,
   "general": null,
   "major_min_credits": 21,
   "english_min_courses": 0,
-  "major_select_match": { "departments": [], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [],
+    "classifications": [
+      "전선"
+    ]
+  },
   "external_recognition": {
-    "colleges": ["인문대학"]
+    "colleges": [
+      "인문대학"
+    ],
+    "code_prefixes": [
+      "M2910."
+    ],
+    "courses": [
+      {
+        "name": "동아시아 문헌과 규장각",
+        "code": "M3544.001400",
+        "dept": "역사학부"
+      },
+      {
+        "name": "동아시아 문헌과 규장각",
+        "code": "M1248.000100",
+        "dept": "국사학과"
+      },
+      {
+        "name": "고전탐구세미나 1",
+        "code": "991.307",
+        "dept": "자유전공학부"
+      },
+      {
+        "name": "고전탐구세미나 2",
+        "code": "991.308",
+        "dept": "자유전공학부"
+      }
+    ]
   },
   "major_required_known": [
-    { "name": "동아시아문헌과 규장각", "code": null },
-    { "name": "서양고전문헌학입문", "code": null },
-    { "name": "고전문헌번역연습(한문트랙=(1)/그리스-라틴트랙=(2))", "code": null }
+    {
+      "name": "동아시아문헌과 규장각",
+      "code": null
+    },
+    {
+      "name": "서양고전문헌학입문",
+      "code": null
+    },
+    {
+      "name": "고전문헌번역연습(한문트랙=(1)/그리스-라틴트랙=(2))",
+      "code": null
+    }
   ],
   "tracks": [
     {
@@ -25,7 +71,9 @@
       "major_min_credits": 21,
       "general": false,
       "select_min": 0,
-      "required": { "all": [] }
+      "required": {
+        "all": []
+      }
     }
   ],
   "notes": [

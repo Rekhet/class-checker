@@ -2,7 +2,10 @@
   "id": "koredu_2026",
   "major": "국어교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://koredu.snu.ac.kr/{입학-및-졸업,교과과정} (이수표준형태·`*`전필; 트랙 학점은 내규) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,57 +14,230 @@
   "major_double_credits": 52,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["국어교육과"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "국어교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "국어교육학개론", "code": "705.151" },
-    { "name": "국어학교육론", "code": "705.209A" },
-    { "name": "문학교육론", "code": "M1844.002500" },
-    { "name": "국어문법교육론", "code": "705.218B" },
-    { "name": "국어사교육론", "code": "705.220A" },
-    { "name": "한국고전문학사교육론", "code": "705.221" },
-    { "name": "한국현대문학사교육론", "code": "705.222" },
-    { "name": "국어교수학습론", "code": "705.313" },
-    { "name": "국어사고와 논술교육론", "code": "705.327" }
+    {
+      "name": "국어교육학개론",
+      "code": "705.151"
+    },
+    {
+      "name": "국어학교육론",
+      "code": "705.209A"
+    },
+    {
+      "name": "문학교육론",
+      "code": "M1844.002500"
+    },
+    {
+      "name": "국어문법교육론",
+      "code": "705.218B"
+    },
+    {
+      "name": "국어사교육론",
+      "code": "705.220A"
+    },
+    {
+      "name": "한국고전문학사교육론",
+      "code": "705.221"
+    },
+    {
+      "name": "한국현대문학사교육론",
+      "code": "705.222"
+    },
+    {
+      "name": "국어교수학습론",
+      "code": "705.313"
+    },
+    {
+      "name": "국어사고와 논술교육론",
+      "code": "705.327"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "국어교육학개론", "code": "705.151", "credits": 3 },
-        { "name": "국어학교육론", "code": "705.209A", "credits": 3 },
-        { "name": "문학교육론", "code": "M1844.002500", "credits": 3 },
-        { "name": "국어문법교육론", "code": "705.218B", "credits": 3 },
-        { "name": "국어사교육론", "code": "705.220A", "credits": 3 },
-        { "name": "한국고전문학사교육론", "code": "705.221", "credits": 3 },
-        { "name": "한국현대문학사교육론", "code": "705.222", "credits": 3 },
-        { "name": "국어교수학습론", "code": "705.313", "credits": 3 },
-        { "name": "국어사고와 논술교육론", "code": "705.327", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0,
-      "required": { "all": [
-        { "name": "국어교육학개론", "code": "705.151", "credits": 3 },
-        { "name": "국어학교육론", "code": "705.209A", "credits": 3 },
-        { "name": "문학교육론", "code": "M1844.002500", "credits": 3 },
-        { "name": "국어문법교육론", "code": "705.218B", "credits": 3 },
-        { "name": "국어사교육론", "code": "705.220A", "credits": 3 },
-        { "name": "한국고전문학사교육론", "code": "705.221", "credits": 3 },
-        { "name": "한국현대문학사교육론", "code": "705.222", "credits": 3 },
-        { "name": "국어교수학습론", "code": "705.313", "credits": 3 },
-        { "name": "국어사고와 논술교육론", "code": "705.327", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0,
-      "required": { "all": [
-        { "name": "국어교육학개론", "code": "705.151", "credits": 3 },
-        { "name": "국어학교육론", "code": "705.209A", "credits": 3 },
-        { "name": "문학교육론", "code": "M1844.002500", "credits": 3 },
-        { "name": "국어문법교육론", "code": "705.218B", "credits": 3 },
-        { "name": "국어사교육론", "code": "705.220A", "credits": 3 },
-        { "name": "한국고전문학사교육론", "code": "705.221", "credits": 3 },
-        { "name": "한국현대문학사교육론", "code": "705.222", "credits": 3 },
-        { "name": "국어교수학습론", "code": "705.313", "credits": 3 },
-        { "name": "국어사고와 논술교육론", "code": "705.327", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "국어교육학개론",
+            "code": "705.151",
+            "credits": 3
+          },
+          {
+            "name": "국어학교육론",
+            "code": "705.209A",
+            "credits": 3
+          },
+          {
+            "name": "문학교육론",
+            "code": "M1844.002500",
+            "credits": 3
+          },
+          {
+            "name": "국어문법교육론",
+            "code": "705.218B",
+            "credits": 3
+          },
+          {
+            "name": "국어사교육론",
+            "code": "705.220A",
+            "credits": 3
+          },
+          {
+            "name": "한국고전문학사교육론",
+            "code": "705.221",
+            "credits": 3
+          },
+          {
+            "name": "한국현대문학사교육론",
+            "code": "705.222",
+            "credits": 3
+          },
+          {
+            "name": "국어교수학습론",
+            "code": "705.313",
+            "credits": 3
+          },
+          {
+            "name": "국어사고와 논술교육론",
+            "code": "705.327",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "국어교육학개론",
+            "code": "705.151",
+            "credits": 3
+          },
+          {
+            "name": "국어학교육론",
+            "code": "705.209A",
+            "credits": 3
+          },
+          {
+            "name": "문학교육론",
+            "code": "M1844.002500",
+            "credits": 3
+          },
+          {
+            "name": "국어문법교육론",
+            "code": "705.218B",
+            "credits": 3
+          },
+          {
+            "name": "국어사교육론",
+            "code": "705.220A",
+            "credits": 3
+          },
+          {
+            "name": "한국고전문학사교육론",
+            "code": "705.221",
+            "credits": 3
+          },
+          {
+            "name": "한국현대문학사교육론",
+            "code": "705.222",
+            "credits": 3
+          },
+          {
+            "name": "국어교수학습론",
+            "code": "705.313",
+            "credits": 3
+          },
+          {
+            "name": "국어사고와 논술교육론",
+            "code": "705.327",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required": {
+        "all": [
+          {
+            "name": "국어교육학개론",
+            "code": "705.151",
+            "credits": 3
+          },
+          {
+            "name": "국어학교육론",
+            "code": "705.209A",
+            "credits": 3
+          },
+          {
+            "name": "문학교육론",
+            "code": "M1844.002500",
+            "credits": 3
+          },
+          {
+            "name": "국어문법교육론",
+            "code": "705.218B",
+            "credits": 3
+          },
+          {
+            "name": "국어사교육론",
+            "code": "705.220A",
+            "credits": 3
+          },
+          {
+            "name": "한국고전문학사교육론",
+            "code": "705.221",
+            "credits": 3
+          },
+          {
+            "name": "한국현대문학사교육론",
+            "code": "705.222",
+            "credits": 3
+          },
+          {
+            "name": "국어교수학습론",
+            "code": "705.313",
+            "credits": 3
+          },
+          {
+            "name": "국어사고와 논술교육론",
+            "code": "705.327",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상.",

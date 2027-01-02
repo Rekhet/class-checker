@@ -2,7 +2,10 @@
   "id": "ethedu_2026",
   "major": "윤리교육과",
   "college": "사범대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://ethics.snu.ac.kr/sub_subject/course01.php (학부 교과과정·이수규정 표·`*`전필) + 사범대학 공통교육과정 2026. 상세: _scrape/edu.md",
   "total_credits": 130,
@@ -11,58 +14,246 @@
   "major_double_credits": 52,
   "minor_credits": 21,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["윤리교육과"], "classifications": ["전선"] },
+  "major_select_match": {
+    "departments": [
+      "윤리교육과"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
   "major_required_known": [
-    { "name": "한국윤리사상", "code": "714.306" }
+    {
+      "name": "한국윤리사상",
+      "code": "714.306"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "주전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 36,
-      "required": { "all": [
-        { "name": "다문화와 국제윤리", "code": "714.337", "credits": 3 },
-        { "name": "윤리학개론", "code": "M1865.001000", "credits": 3 },
-        { "name": "민주주의론", "code": "700.118", "credits": 3 },
-        { "name": "동양윤리사상", "code": "714.403", "credits": 3 },
-        { "name": "응용윤리", "code": "M1865.002500", "credits": 3 },
-        { "name": "도덕·윤리교육론", "code": "M1865.001300", "credits": 3 },
-        { "name": "한국윤리사상", "code": "714.306", "credits": 3 },
-        { "name": "도덕·윤리 교재연구 및 지도법", "code": "M1865.002100", "credits": 3 },
-        { "name": "도덕심리학", "code": "M1865.001400", "credits": 3 },
-        { "name": "통일교육론", "code": "714.330", "credits": 3 },
-        { "name": "시민교육론 연구", "code": "M0000.009300", "credits": 3 },
-        { "name": "도덕·윤리 논리 및 논술", "code": "M1865.002200", "credits": 3 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 52, "general": true, "select_min": 0, "required_credits": 36,
-      "required": { "all": [
-        { "name": "다문화와 국제윤리", "code": "714.337", "credits": 3 },
-        { "name": "윤리학개론", "code": "M1865.001000", "credits": 3 },
-        { "name": "민주주의론", "code": "700.118", "credits": 3 },
-        { "name": "동양윤리사상", "code": "714.403", "credits": 3 },
-        { "name": "응용윤리", "code": "M1865.002500", "credits": 3 },
-        { "name": "도덕·윤리교육론", "code": "M1865.001300", "credits": 3 },
-        { "name": "한국윤리사상", "code": "714.306", "credits": 3 },
-        { "name": "도덕·윤리 교재연구 및 지도법", "code": "M1865.002100", "credits": 3 },
-        { "name": "도덕심리학", "code": "M1865.001400", "credits": 3 },
-        { "name": "통일교육론", "code": "714.330", "credits": 3 },
-        { "name": "시민교육론 연구", "code": "M0000.009300", "credits": 3 },
-        { "name": "도덕·윤리 논리 및 논술", "code": "M1865.002200", "credits": 3 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 52, "general": false, "select_min": 0, "required_credits": 36,
-      "required": { "all": [
-        { "name": "다문화와 국제윤리", "code": "714.337", "credits": 3 },
-        { "name": "윤리학개론", "code": "M1865.001000", "credits": 3 },
-        { "name": "민주주의론", "code": "700.118", "credits": 3 },
-        { "name": "동양윤리사상", "code": "714.403", "credits": 3 },
-        { "name": "응용윤리", "code": "M1865.002500", "credits": 3 },
-        { "name": "도덕·윤리교육론", "code": "M1865.001300", "credits": 3 },
-        { "name": "한국윤리사상", "code": "714.306", "credits": 3 },
-        { "name": "도덕·윤리 교재연구 및 지도법", "code": "M1865.002100", "credits": 3 },
-        { "name": "도덕심리학", "code": "M1865.001400", "credits": 3 },
-        { "name": "통일교육론", "code": "714.330", "credits": 3 },
-        { "name": "시민교육론 연구", "code": "M0000.009300", "credits": 3 },
-        { "name": "도덕·윤리 논리 및 논술", "code": "M1865.002200", "credits": 3 }
-      ] } },
-    { "key": "minor", "name": "부전공", "major_min_credits": 21, "general": false, "select_min": 0,
-      "required": { "all": [] } }
+    {
+      "key": "single",
+      "name": "주전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 36,
+      "required": {
+        "all": [
+          {
+            "name": "다문화와 국제윤리",
+            "code": "714.337",
+            "credits": 3
+          },
+          {
+            "name": "윤리학개론",
+            "code": "M1865.001000",
+            "credits": 3
+          },
+          {
+            "name": "민주주의론",
+            "code": "700.118",
+            "credits": 3
+          },
+          {
+            "name": "동양윤리사상",
+            "code": "714.403",
+            "credits": 3
+          },
+          {
+            "name": "응용윤리",
+            "code": "M1865.002500",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리교육론",
+            "code": "M1865.001300",
+            "credits": 3
+          },
+          {
+            "name": "한국윤리사상",
+            "code": "714.306",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 교재연구 및 지도법",
+            "code": "M1865.002100",
+            "credits": 3
+          },
+          {
+            "name": "도덕심리학",
+            "code": "M1865.001400",
+            "credits": 3
+          },
+          {
+            "name": "통일교육론",
+            "code": "714.330",
+            "credits": 3
+          },
+          {
+            "name": "시민교육론 연구",
+            "code": "M0000.009300",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 논리 및 논술",
+            "code": "M1865.002200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 52,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 36,
+      "required": {
+        "all": [
+          {
+            "name": "다문화와 국제윤리",
+            "code": "714.337",
+            "credits": 3
+          },
+          {
+            "name": "윤리학개론",
+            "code": "M1865.001000",
+            "credits": 3
+          },
+          {
+            "name": "민주주의론",
+            "code": "700.118",
+            "credits": 3
+          },
+          {
+            "name": "동양윤리사상",
+            "code": "714.403",
+            "credits": 3
+          },
+          {
+            "name": "응용윤리",
+            "code": "M1865.002500",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리교육론",
+            "code": "M1865.001300",
+            "credits": 3
+          },
+          {
+            "name": "한국윤리사상",
+            "code": "714.306",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 교재연구 및 지도법",
+            "code": "M1865.002100",
+            "credits": 3
+          },
+          {
+            "name": "도덕심리학",
+            "code": "M1865.001400",
+            "credits": 3
+          },
+          {
+            "name": "통일교육론",
+            "code": "714.330",
+            "credits": 3
+          },
+          {
+            "name": "시민교육론 연구",
+            "code": "M0000.009300",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 논리 및 논술",
+            "code": "M1865.002200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 52,
+      "general": false,
+      "select_min": 0,
+      "required_credits": 36,
+      "required": {
+        "all": [
+          {
+            "name": "다문화와 국제윤리",
+            "code": "714.337",
+            "credits": 3
+          },
+          {
+            "name": "윤리학개론",
+            "code": "M1865.001000",
+            "credits": 3
+          },
+          {
+            "name": "민주주의론",
+            "code": "700.118",
+            "credits": 3
+          },
+          {
+            "name": "동양윤리사상",
+            "code": "714.403",
+            "credits": 3
+          },
+          {
+            "name": "응용윤리",
+            "code": "M1865.002500",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리교육론",
+            "code": "M1865.001300",
+            "credits": 3
+          },
+          {
+            "name": "한국윤리사상",
+            "code": "714.306",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 교재연구 및 지도법",
+            "code": "M1865.002100",
+            "credits": 3
+          },
+          {
+            "name": "도덕심리학",
+            "code": "M1865.001400",
+            "credits": 3
+          },
+          {
+            "name": "통일교육론",
+            "code": "714.330",
+            "credits": 3
+          },
+          {
+            "name": "시민교육론 연구",
+            "code": "M0000.009300",
+            "credits": 3
+          },
+          {
+            "name": "도덕·윤리 논리 및 논술",
+            "code": "M1865.002200",
+            "credits": 3
+          }
+        ]
+      }
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 21,
+      "general": false,
+      "select_min": 0,
+      "required": null,
+      "required_credits": 0
+    }
   ],
   "notes": [
     "졸업 130학점(1996학번~; 1994·1995 = 150), 전체·전공 평점 각 2.0 이상.",

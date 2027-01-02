@@ -20,7 +20,11 @@
       "통계",
       "인공지능"
     ],
-    "approval_max_credits": 12
+    "approval_max_credits": 12,
+    "code_prefixes": [
+      "400.",
+      "M2177."
+    ]
   },
   "major_required_match": {
     "departments": [

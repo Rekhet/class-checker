@@ -2,7 +2,10 @@
   "id": "childfam_2026",
   "major": "아동가족학과",
   "college": "생활과학대학",
-  "batch": ["2025", "2026"],
+  "batch": [
+    "2025",
+    "2026"
+  ],
   "track": "단일전공",
   "source": "https://childfamily.snu.ac.kr/under_requirements/ (학부 아동가족학전공 졸업요건, 학번별) + 교과과정 https://childfamily.snu.ac.kr/under_curriculum/. 상세: _scrape/misc.md",
   "total_credits": 130,
@@ -11,22 +14,79 @@
   "major_double_credits": 39,
   "minor_credits": 24,
   "english_min_courses": 3,
-  "major_select_match": { "departments": ["아동가족학과"], "classifications": ["전선"] },
-  "major_required_match": { "departments": ["아동가족학과"], "classifications": ["전필"] },
+  "major_select_match": {
+    "departments": [
+      "아동가족학과",
+      "소비자아동학부"
+    ],
+    "classifications": [
+      "전선"
+    ]
+  },
+  "major_required_match": {
+    "departments": [
+      "아동가족학과",
+      "소비자아동학부"
+    ],
+    "classifications": [
+      "전필"
+    ]
+  },
   "major_required_known": [
-    { "name": "생활과학신입생세미나", "code": "M2174.001600" }
+    {
+      "name": "생활과학신입생세미나",
+      "code": "M2174.001600"
+    }
   ],
   "tracks": [
-    { "key": "single", "name": "심화전공(단일전공)", "major_min_credits": 60, "general": true, "select_min": 0, "required_credits": 1,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 }
-      ] } },
-    { "key": "multi", "name": "주전공(다전공 병행)", "major_min_credits": 39, "general": true, "select_min": 0, "required_credits": 1,
-      "required": { "all": [
-        { "name": "생활과학신입생세미나", "code": "M2174.001600", "credits": 1 }
-      ] } },
-    { "key": "double", "name": "복수전공", "major_min_credits": 39, "general": false, "select_min": 0 },
-    { "key": "minor", "name": "부전공", "major_min_credits": 24, "general": false, "select_min": 0 }
+    {
+      "key": "single",
+      "name": "심화전공(단일전공)",
+      "major_min_credits": 60,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 1,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          }
+        ]
+      }
+    },
+    {
+      "key": "multi",
+      "name": "주전공(다전공 병행)",
+      "major_min_credits": 39,
+      "general": true,
+      "select_min": 0,
+      "required_credits": 1,
+      "required": {
+        "all": [
+          {
+            "name": "생활과학신입생세미나",
+            "code": "M2174.001600",
+            "credits": 1
+          }
+        ]
+      }
+    },
+    {
+      "key": "double",
+      "name": "복수전공",
+      "major_min_credits": 39,
+      "general": false,
+      "select_min": 0
+    },
+    {
+      "key": "minor",
+      "name": "부전공",
+      "major_min_credits": 24,
+      "general": false,
+      "select_min": 0
+    }
   ],
   "notes": [
     "졸업 130학점, 전체·전공 평점 각 2.0 이상. 교양 = human_child_2025 어댑터(36학점, 25학번).",

@@ -23,10 +23,22 @@
     ]
   },
   "major_required_known": [
-    { "name": "말소리의 세계", "code": "100.131" },
-    { "name": "컴퓨터언어학", "code": "108.413A" },
-    { "name": "역사비교언어학", "code": "108.312" },
-    { "name": "통사론", "code": "108.315" }
+    {
+      "name": "말소리의 세계",
+      "code": "100.131"
+    },
+    {
+      "name": "컴퓨터언어학",
+      "code": "108.413A"
+    },
+    {
+      "name": "역사비교언어학",
+      "code": "108.312"
+    },
+    {
+      "name": "통사론",
+      "code": "108.315"
+    }
   ],
   "tracks": [
     {
@@ -35,12 +47,31 @@
       "major_min_credits": 60,
       "general": true,
       "select_min": 0,
-      "required": { "all": [
-        { "name": "말소리의 세계", "code": "100.131", "credits": 3 },
-        { "name": "컴퓨터언어학", "code": "108.413A", "credits": 3 },
-        { "name": "역사비교언어학", "code": "108.312", "credits": 3 },
-        { "name": "통사론", "code": "108.315", "credits": 3 }
-      ] }
+      "required": {
+        "all": [
+          {
+            "name": "말소리의 세계",
+            "code": "100.131",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터언어학",
+            "code": "108.413A",
+            "credits": 3
+          },
+          {
+            "name": "역사비교언어학",
+            "code": "108.312",
+            "credits": 3
+          },
+          {
+            "name": "통사론",
+            "code": "108.315",
+            "credits": 3
+          }
+        ]
+      },
+      "recog_max": 6
     },
     {
       "key": "multi",
@@ -48,12 +79,31 @@
       "major_min_credits": 39,
       "general": true,
       "select_min": 0,
-      "required": { "all": [
-        { "name": "말소리의 세계", "code": "100.131", "credits": 3 },
-        { "name": "컴퓨터언어학", "code": "108.413A", "credits": 3 },
-        { "name": "역사비교언어학", "code": "108.312", "credits": 3 },
-        { "name": "통사론", "code": "108.315", "credits": 3 }
-      ] }
+      "required": {
+        "all": [
+          {
+            "name": "말소리의 세계",
+            "code": "100.131",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터언어학",
+            "code": "108.413A",
+            "credits": 3
+          },
+          {
+            "name": "역사비교언어학",
+            "code": "108.312",
+            "credits": 3
+          },
+          {
+            "name": "통사론",
+            "code": "108.315",
+            "credits": 3
+          }
+        ]
+      },
+      "recog_max": 6
     },
     {
       "key": "double",
@@ -61,12 +111,31 @@
       "major_min_credits": 39,
       "general": false,
       "select_min": 0,
-      "required": { "all": [
-        { "name": "말소리의 세계", "code": "100.131", "credits": 3 },
-        { "name": "컴퓨터언어학", "code": "108.413A", "credits": 3 },
-        { "name": "역사비교언어학", "code": "108.312", "credits": 3 },
-        { "name": "통사론", "code": "108.315", "credits": 3 }
-      ] }
+      "required": {
+        "all": [
+          {
+            "name": "말소리의 세계",
+            "code": "100.131",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터언어학",
+            "code": "108.413A",
+            "credits": 3
+          },
+          {
+            "name": "역사비교언어학",
+            "code": "108.312",
+            "credits": 3
+          },
+          {
+            "name": "통사론",
+            "code": "108.315",
+            "credits": 3
+          }
+        ]
+      },
+      "recog_max": 6
     },
     {
       "key": "minor",
@@ -74,12 +143,31 @@
       "major_min_credits": 21,
       "general": false,
       "select_min": 0,
-      "required": { "all": [
-        { "name": "말소리의 세계", "code": "100.131", "credits": 3 },
-        { "name": "컴퓨터언어학", "code": "108.413A", "credits": 3 },
-        { "name": "역사비교언어학", "code": "108.312", "credits": 3 },
-        { "name": "통사론", "code": "108.315", "credits": 3 }
-      ] }
+      "required": {
+        "all": [
+          {
+            "name": "말소리의 세계",
+            "code": "100.131",
+            "credits": 3
+          },
+          {
+            "name": "컴퓨터언어학",
+            "code": "108.413A",
+            "credits": 3
+          },
+          {
+            "name": "역사비교언어학",
+            "code": "108.312",
+            "credits": 3
+          },
+          {
+            "name": "통사론",
+            "code": "108.315",
+            "credits": 3
+          }
+        ]
+      },
+      "recog_max": 3
     }
   ],
   "notes": [
@@ -87,5 +175,9 @@
     "⚠ FIX(2026-07-02): 전공필수 12학점 게이트가 아예 없던 문제(venture류) 수정. 이수규정 페이지 표준이수형태 * = 4과목: 말소리의 세계(100.131)·컴퓨터언어학(108.413A)·역사비교언어학(108.312)·통사론(108.315), 각 3학점=12학점(카탈로그 모두 전필 확인). 출처: '복수전공·부전공도 전공필수 교과목은 모두 이수' → 4개 트랙 required.all 전부에 추가. 이전 major_required_known은 심화통사론·심화음운론·사회언어학·수어언어학·응용음성학·언어와컴퓨터·세계의언어(전부 전선) 중심의 잘못된 목록이었고 실제 전필 3과목(컴퓨터언어학·역사비교언어학·통사론)은 누락 → 교체.",
     "전공선택: 타과 교과목 전공인정 최대 6학점(복수 6, 부전공 3). select min 명시 없음.",
     "외국어진행강좌 ≥3과목. 제2외국어 9학점은 교양(hum_2025) 측; 복수전공(타단대) 1과목. 졸업논문: 언어학연습1,2 권장, 누적평점 2.7↑."
-  ]
+  ],
+  "external_recognition": {
+    "any_dept": true,
+    "approval_max_credits": 6
+  }
 }
