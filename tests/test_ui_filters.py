@@ -18,10 +18,13 @@ class UIFiltersRedesignTests(WebTestCase):
             self.assertEqual(page.locator("#ttSheets .sem-toggle").count(), 0)
             # Sheet tabs live inside the right timetable panel, not above .tt-cols
             self.assertEqual(page.locator(".panel.timetable > #ttSheets").count(), 1)
-            # All 6 quick toggles stay visible even when #advFilters is collapsed, and .seat-note is removed
+            # 5 quick toggles live under #searchForm; #timedOnly lives on the search-results meta row
             self.assertFalse(page.evaluate("() => document.querySelector('#advFilters').classList.contains('open')"))
             for sel in ("#timedOnly", "#emptyOnly", "#seatsOnly", "#englishOnly", "#switchableOnly", "#cancelOnly"):
                 self.assertTrue(page.locator(sel).is_visible(), f"{sel} should be visible when collapsed")
+            self.assertEqual(page.locator(".quick-checks #timedOnly").count(), 0)
+            self.assertEqual(page.locator(".quick-checks input[type=checkbox]").count(), 5)
+            self.assertEqual(page.locator("#resultsPane .result-meta-row #timedOnly").count(), 1)
             self.assertEqual(page.locator("#timedQuick").count(), 0)
             self.assertEqual(page.locator(".seat-note").count(), 0)
             # Switching to another tab hides topbarMeta; clicking 시간표 returns cleanly without #timetable and scrolls to top

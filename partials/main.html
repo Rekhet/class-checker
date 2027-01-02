@@ -50,7 +50,10 @@
       <div id="resultsPane" role="tabpanel" aria-labelledby="resultsTab">
         <div class="result-meta-row">
           <div id="resultCount" role="status" aria-live="polite">검색어 없이 조건만 선택해도 검색할 수 있어요.</div>
-          <button type="button" id="retrySearch" class="wish-mini hidden">다시 시도</button>
+          <div class="result-meta-actions">
+            <button type="button" id="retrySearch" class="wish-mini hidden">다시 시도</button>
+            <label class="quick-toggle"><input type="checkbox" id="timedOnly"> 시간 확정</label>
+          </div>
         </div>
         <p id="termState" class="scope-note term-state" role="status"></p>
         <ul id="results" class="results"></ul>

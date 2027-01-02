@@ -259,8 +259,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .search-exports[hidden], .search-exports button:disabled { display: none; }
 .search-exports button { font-size: 12px; padding: 0 6px; height: 32px; font-weight: 500; }
 .search-exports button:hover { background: var(--cp-soft); color: var(--cp-ink); }
-.result-meta-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
-  gap: 4px 8px; margin: 10px var(--inset); font-size: 12px; color: var(--cp-muted); }
+.result-meta-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 10px; margin: 10px var(--inset); font-size: 12px; color: var(--cp-muted); }
+.result-meta-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 #resultCount { font-variant-numeric: tabular-nums; }
 #termState { margin: -2px var(--inset) 6px; font-size: 12px; color: var(--cp-muted); }
 .results { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; }
@@ -618,7 +619,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .topbar .acct-box { flex-wrap: wrap; margin-left: auto; }
   .theme-toggle, .tt-sheet button, .tt-sheet.add, .sheet-mini, .tt-head-right button,
   .li-del, .wdel, .d-close, .search .rwish, .search .radd { min-width: 44px; min-height: 44px; }
-  .quick-checks label, .filter-toggle, .ov-toggle { min-height: 40px; }
+  .quick-checks label, .quick-toggle, .filter-toggle, .ov-toggle { min-height: 40px; }
   .timetable .ghost, .tt-ics input[type=date], .manual-form input, .manual-form select,
   #searchForm input[type=text], .adv-grid select, .time-filter-btn, .time-filter-clear { min-height: 42px; }
   .chip-tog { line-height: 36px; }
@@ -1024,7 +1025,7 @@ details.room-bld .cnt { font-weight: 500; color: var(--cp-muted); font-size: 12p
 .no-results .nr-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #trendMsg .wish-mini, #roomsSummary .wish-mini { margin-left: 6px; }
 
-.quick-toggle { font-size: 12px; color: var(--cp-muted); display: inline-flex; align-items: center; gap: 4px;
+.quick-toggle { font-size: 12.5px; color: var(--cp-chipInk); display: inline-flex; align-items: center; gap: 6px;
   white-space: nowrap; cursor: pointer; }
 
 .ttx-block .b-clash { display: inline-block; font-size: 10px; font-weight: 700; line-height: 1;
