@@ -1074,3 +1074,38 @@ html:has(.time-modal[open]) { overflow: hidden; }
 .acct-btn:hover { background: var(--cp-hover, rgba(127,127,127,.12)); }
 .acct-status { font-size: 11.5px; opacity: .78; white-space: nowrap; }
 .acct-status.is-error, .acct-status.is-offline { color: var(--cp-warn, #c2410c); opacity: 1; }
+
+/* ===== dedicated confirmation modal ===== */
+.confirm-modal {
+  padding: 0; border: 1px solid var(--cp-line); border-radius: 14px;
+  background: var(--cp-paper); color: var(--cp-ink);
+  width: min(400px, calc(100vw - 24px));
+  box-shadow: 0 24px 64px rgb(10 15 35 / 32%); overflow: hidden;
+}
+.confirm-modal::backdrop { background: rgb(10 15 30 / 48%); backdrop-filter: blur(4px); }
+.confirm-modal:not(.hidden) { display: flex; flex-direction: column; }
+.cm-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px 20px 0;
+}
+.cm-head h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -.015em; }
+.cm-body { padding: 10px 20px 20px; font-size: 13.5px; line-height: 1.55; color: var(--cp-muted); }
+.cm-body strong { color: var(--cp-ink); }
+.cm-foot {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 14px 20px; border-top: 1px solid var(--cp-line); background: var(--cp-panel);
+}
+.cm-foot button { min-height: 38px; padding: 0 16px; border-radius: var(--radius); font-size: 13px; }
+.cm-foot .confirm-ok.danger { background: var(--cp-conflict); color: #fff; }
+.cm-foot .confirm-ok.danger:hover { filter: brightness(.92); }
+
+/* ===== grad general-ed fine-area pills & checklists ===== */
+.gy-fine {
+  display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 500; color: var(--cp-muted); background: var(--cp-soft);
+  vertical-align: middle;
+}
+.gy-fine.legacy-hit { color: var(--cp-accent); background: var(--cp-tint); }
+.gy-chk-box { margin: 4px 0 10px 10px; padding-left: 10px; border-left: 2px solid var(--cp-line); }
+.gy-chk-box .chk { padding: 2px 0; }
+.gy-chk-box .grad-note { margin: 3px 0 0; }

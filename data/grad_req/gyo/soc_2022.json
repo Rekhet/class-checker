@@ -4,9 +4,80 @@
   "applies": "2021~2024 (학문의 기초/학문의 세계)",
   "total_min": 36,
   "buckets": [
-    { "key": "writing", "name": "사고와 표현", "min": 4, "areas": ["writing"] },
-    { "key": "foreign", "name": "외국어", "min": 6, "areas": ["foreign"] },
-    { "key": "world", "name": "학문의 세계", "min": 12, "areas": ["culture", "history", "human", "scisense", "x_knowledge", "x_engage", "x_creative", "x_arts", "x_seminar"], "pick_min_areas": 2, "area_min": [ { "areas": ["scisense"], "min": 3, "label": "자연과 기술·생명과 환경 (필수 3학점)" } ] }
+    {
+      "key": "writing",
+      "name": "사고와 표현",
+      "min": 4,
+      "areas": [
+        "writing"
+      ]
+    },
+    {
+      "key": "foreign",
+      "name": "외국어",
+      "min": 6,
+      "areas": [
+        "foreign"
+      ]
+    },
+    {
+      "key": "world",
+      "name": "학문의 세계",
+      "min": 12,
+      "areas": [
+        "w_lang",
+        "w_art",
+        "culture",
+        "w_hist",
+        "history",
+        "w_pol",
+        "w_soc",
+        "human",
+        "w_tech",
+        "w_life",
+        "scisense"
+      ],
+      "pick_min_areas": 4,
+      "area_min": [
+        {
+          "areas": [
+            "w_tech",
+            "w_life",
+            "scisense"
+          ],
+          "min": 3,
+          "label": "자연과 기술·생명과 환경 (필수 3학점)"
+        }
+      ]
+    }
   ],
-  "notes": ["학문의 세계: 자연과 기술 또는 생명과 환경에서 최소 3학점 포함, 7개 영역 중 4개 영역 이상에서 최소 12학점. ※ 2025 교과코드 통합으로 세부영역 수 자동 판정 한계 — 최소 2개 영역만 강제(과학 3학점·총 12학점은 자동 강제), 4개 영역 충족은 직접 확인.", "전체 교양 14학점은 자유 선택(total에 포함)."]
+  "notes": [
+    "학문의 세계: 자연과 기술 또는 생명과 환경에서 최소 3학점 포함, 7개 영역 중 4개 영역 이상에서 최소 12학점. (2025 개편 과목 중 구 편람 동명 과목은 7개 영역으로 자동 대조; 신설 과목 인정 여부는 학과·학부대학 확인 권장)",
+    "전체 교양 14학점은 자유 선택(total에 포함)."
+  ],
+  "era": "2022",
+  "writing_req": {
+    "items": [
+      {
+        "label": "대학 글쓰기 1",
+        "codes": [
+          "F11.101",
+          "L0440.000600",
+          "031.001"
+        ]
+      },
+      {
+        "label": "대학 글쓰기 2: 사회과학글쓰기",
+        "codes": [
+          "F11.202",
+          "L0440.000800",
+          "031.003"
+        ]
+      }
+    ]
+  },
+  "foreign_req": {
+    "english_progression": true,
+    "note": "대학영어 1·2 이수 시 다음 단계 포함 2과목(6학점) 필수, 고급영어 배치 시 고급영어 1과목(3학점)으로 영어 요건 충족(나머지 외국어 학점은 제2외국어·영어 선택; TEPS 면제 기준은 단과대 확인)."
+  }
 }

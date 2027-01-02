@@ -4,16 +4,117 @@
   "applies": "2021~2024",
   "total_min": 42,
   "required_one_of": [
-    { "list": "gwonjang", "min_courses": 1, "label": "학문의 세계 권장과목(*) 중 1과목", "note": "언어와문학·문화와예술·역사와철학 권장과목(*) 목록 중 1과목 필수 — 2024 기준 44과목, 2021~2023 입학생 일부 차이 가능, 직접 확인." }
+    {
+      "list": "gwonjang",
+      "min_courses": 1,
+      "label": "학문의 세계 권장과목(*) 중 1과목",
+      "note": "언어와문학·문화와예술·역사와철학 권장과목(*) 목록 중 1과목 필수 — 2024 기준 44과목, 2021~2023 입학생 일부 차이 가능, 직접 확인."
+    }
   ],
   "buckets": [
-    { "key": "writing", "name": "사고와 표현", "min": 4, "areas": ["writing"] },
-    { "key": "foreign", "name": "외국어", "min": 6, "areas": ["foreign"] },
-    { "key": "math", "name": "수량적 분석과 추론", "min": 3, "areas": ["math", "stat"] },
-    { "key": "science", "name": "과학적 사고와 실험", "min": 12, "areas": ["physics", "chem", "bio", "earth", "science"] },
-    { "key": "computing", "name": "컴퓨터와 정보 활용", "min": 3, "areas": ["computing"] },
-    { "key": "world", "name": "학문의 세계", "min": 12, "areas": ["culture", "history", "human", "scisense", "x_knowledge", "x_engage", "x_creative", "x_seminar"] },
-    { "key": "arts", "name": "예술과 체육", "min": 2, "areas": ["x_arts"] }
+    {
+      "key": "writing",
+      "name": "사고와 표현",
+      "min": 4,
+      "areas": [
+        "writing"
+      ]
+    },
+    {
+      "key": "foreign",
+      "name": "외국어",
+      "min": 6,
+      "areas": [
+        "foreign"
+      ]
+    },
+    {
+      "key": "math",
+      "name": "수량적 분석과 추론",
+      "min": 3,
+      "areas": [
+        "math",
+        "stat"
+      ]
+    },
+    {
+      "key": "science",
+      "name": "과학적 사고와 실험",
+      "min": 12,
+      "areas": [
+        "physics",
+        "chem",
+        "bio",
+        "earth",
+        "science"
+      ]
+    },
+    {
+      "key": "computing",
+      "name": "컴퓨터와 정보 활용",
+      "min": 3,
+      "areas": [
+        "computing"
+      ]
+    },
+    {
+      "key": "world",
+      "name": "학문의 세계",
+      "min": 12,
+      "areas": [
+        "w_lang",
+        "w_art",
+        "culture",
+        "w_hist",
+        "history",
+        "w_pol",
+        "w_soc",
+        "human",
+        "w_tech",
+        "w_life",
+        "scisense"
+      ]
+    },
+    {
+      "key": "arts",
+      "name": "예술과 체육",
+      "min": 2,
+      "areas": [
+        "x_pe",
+        "x_art_prac",
+        "x_arts"
+      ]
+    }
   ],
-  "notes": ["대학 글쓰기 2는 학과별 '과학논리 및 논술' 이수로 대체 가능(대체 시에도 총 42학점 충족 필요).", "선택 교양: 체육계열과목 2학점 필수 이수."]
+  "notes": [
+    "대학 글쓰기 2는 학과별 '과학논리 및 논술' 이수로 대체 가능(대체 시에도 총 42학점 충족 필요).",
+    "선택 교양: 체육계열과목 2학점 필수 이수."
+  ],
+  "era": "2022",
+  "writing_req": {
+    "items": [
+      {
+        "label": "대학 글쓰기 1",
+        "codes": [
+          "F11.101",
+          "L0440.000600",
+          "031.001"
+        ]
+      },
+      {
+        "label": "대학 글쓰기 2: 과학기술글쓰기",
+        "codes": [
+          "F11.203",
+          "F11.204",
+          "L0440.000900",
+          "031.004"
+        ]
+      }
+    ],
+    "note": "사범대는 학과별 '교과 논리 및 논술'로 대학 글쓰기 2 대체 가능(총 교양학점은 유지)."
+  },
+  "foreign_req": {
+    "english_progression": true,
+    "note": "대학영어 1·2 이수 시 다음 단계 포함 2과목(6학점) 필수, 고급영어 배치 시 고급영어 1과목(3학점)으로 영어 요건 충족(나머지 외국어 학점은 제2외국어·영어 선택; TEPS 면제 기준은 단과대 확인)."
+  }
 }

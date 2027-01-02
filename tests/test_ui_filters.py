@@ -163,6 +163,78 @@ class UIFiltersRedesignTests(WebTestCase):
 
         self._run(steps, goto=self.base)
 
+    def test_delete_sheet_confirm_modal_and_grad_gyo_rules(self) -> None:
+        def steps(page):
+            page.wait_for_function("() => typeof _gradAuditBlock === 'function' && document.querySelector('#ttSheets .tt-sheet.active')")
+            # 1) Dedicated delete-sheet confirm modal: cancel preserves sheet, confirm removes it
+            page.click("#ttSheets .tt-sheet.active .sheet-x")
+            page.wait_for_selector("#confirmModal:not(.hidden) .confirm-ok")
+            page.click("#confirmModal .confirm-cancel")
+            page.wait_for_selector("#confirmModal", state="hidden")
+            self.assertEqual(page.locator("#ttSheets .tt-sheet.active").count(), 1)
+            page.click("#ttSheets .tt-sheet.active .sheet-x")
+            page.wait_for_selector("#confirmModal:not(.hidden) .confirm-ok")
+            page.click("#confirmModal .confirm-ok")
+            page.wait_for_selector("#confirmModal", state="hidden")
+            self.assertEqual(page.locator("#ttSheets .tt-sheet.active").count(), 0)
+
+            # 2) Grad gyo engine verification: 2024 soc legacy_world (E11.174), 4 areas, PE/seminar/computing not unset, English & writing checklists
+            res = page.evaluate("""async () => {
+              const ac = await _loadAreaCodes();
+              const ce = await _loadCodeEquiv();
+              const socSpec = await _loadGradSpec('socio_2023_2024.json');
+              const socGyo = await _loadGyo('soc_2022');
+              const ieGyo = await _loadGyo('eng_ie_2025');
+              const humSpec = await _loadGradSpec('englit_2026.json');
+              const humGyo = await _loadGyo('hum_2025');
+
+              const rowsSoc = [
+                { name: '죽음의 과학적 이해', sbjt_cd: 'E11.174', credits: 3, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '신입생세미나', sbjt_cd: '053.001', credits: 1, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '골프초급', sbjt_cd: '051.022', credits: 1, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '컴퓨팅 핵심: 컴퓨터로 생각하기', sbjt_cd: 'F37.204', credits: 3, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '대학 글쓰기 1', sbjt_cd: 'F11.101', credits: 2, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '대학영어 1', sbjt_cd: 'F21.101', credits: 3, cls: ['학사', '교양'], dept: '', college: '' },
+              ];
+              const rSoc = _gradAuditBlock(socSpec, socSpec.tracks[0], rowsSoc, [], { type: 'main', major: '사회학과', year: '2024' }, 0, socGyo, ac, ce);
+              const socText = rSoc.node.textContent;
+              const unsetCount = rSoc.node.querySelectorAll('.gy-area.unset').length;
+
+              const rowsHum = [
+                { name: '고급영어: 문학', sbjt_cd: 'F21.301', credits: 3, cls: ['학사', '교양'], dept: '', college: '' },
+                { name: '중급프랑스어 1', sbjt_cd: 'F26.201', credits: 3, cls: ['학사', '교양'], dept: '', college: '' },
+              ];
+              const rHum = _gradAuditBlock(humSpec, humSpec.tracks[0], rowsHum, [], { type: 'main', major: '영어영문학과', year: '2026' }, 0, humGyo, ac, ce);
+              const humText = rHum.node.textContent;
+
+              const ieSpec = await _loadGradSpec('ie_2026.json');
+              const rIe = _gradAuditBlock(ieSpec, ieSpec.tracks[0], [], [], { type: 'main', major: '산업공학과', year: '2026' }, 0, ieGyo, ac, ce);
+              const ieText = rIe.node.textContent;
+
+              return {
+                socHas4Areas: socText.includes('1/4영역'),
+                socSciMet: socText.includes('자연과 기술·생명과 환경') && socText.includes('3 / 3학점'),
+                socLegacyBadge: socText.includes('생명과 환경 · 구 편람 대조'),
+                socUnsetCount: unsetCount,
+                socNeedsNextEng: socText.includes('다음 단계(대학영어 2·고급영어) 1과목 추가 필요'),
+                humAdvEngOk: humText.includes('고급영어 배치 기준 충족'),
+                humJungOk: humText.includes('제2외국어 중급 이상 1/1과목'),
+                ieHasTalk: ieText.includes('말하기와 토론 (3학점)'),
+              };
+            }""")
+            self.assertEqual(res, {
+                "socHas4Areas": True,
+                "socSciMet": True,
+                "socLegacyBadge": True,
+                "socUnsetCount": 0,
+                "socNeedsNextEng": True,
+                "humAdvEngOk": True,
+                "humJungOk": True,
+                "ieHasTalk": True,
+            })
+
+        self._run(steps, goto=self.base)
+
 
 if __name__ == "__main__":
     unittest.main()

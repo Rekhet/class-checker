@@ -73,15 +73,27 @@ async () => {
     // "graduate": each 교양 bucket filled from its own areas (round-robin, so
     // pick_min_areas is met), the named 필수 교양, then any course until the
     // spec's total — the transcript that should pass wherever the rules can.
-    const fineOf = (sb) => (areaCodes.exceptions || {})[sb] || (areaCodes.codes || {})[String(sb).split(".")[0]] || "";
+    const isLegacy = ruleset?.era === "2022" || ((ruleset && ruleset.buckets) || []).some((b) => b.key === "world");
+    const fineOf = (sb) => (isLegacy && areaCodes.legacy_world?.[sb])
+      || (areaCodes.exceptions || {})[sb] || (areaCodes.codes || {})[String(sb).split(".")[0]] || "";
     const grad = [...reqRows, ...sel];
     const usedG = new Set(grad.map((r) => r.sbjt_cd));
     for (const bk of (ruleset && ruleset.buckets) || []) {
       const pools = (bk.areas || []).map((a) => [...byCode.values()].filter((c) =>
         (c.classification || []).includes("교양") && fineOf(c.sbjt_cd) === a && !usedG.has(c.sbjt_cd)));
       let got = 0;
+      for (const am of bk.area_min || []) {
+        let amGot = 0;
+        for (const a of am.areas || []) {
+          const c = [...byCode.values()].find((x) =>
+            (x.classification || []).includes("교양") && fineOf(x.sbjt_cd) === a && !usedG.has(x.sbjt_cd));
+          if (c && amGot < am.min) {
+            grad.push(asRow(c)); usedG.add(c.sbjt_cd); amGot += Number(c.credits) || 0; got += Number(c.credits) || 0;
+          }
+        }
+      }
       for (let round = 0; got < bk.min + 3 && pools.some((pl) => pl.length > round); round++)
-        for (const pl of pools) if (pl[round] && got < bk.min + 3) {
+        for (const pl of pools) if (pl[round] && !usedG.has(pl[round].sbjt_cd) && got < bk.min + 3) {
           grad.push(asRow(pl[round])); usedG.add(pl[round].sbjt_cd); got += Number(pl[round].credits) || 0;
         }
     }

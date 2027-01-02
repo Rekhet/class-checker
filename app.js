@@ -574,11 +574,15 @@ function _emptyAreaCodes() {
 }
 function _validateAreaCodes(raw, source = "general-education area codes") {
   _assertJson(_isRecord(raw), source, "expected an object");
-  for (const key of ["codes", "exceptions"]) {
+  for (const key of ["codes", "exceptions", "legacy_world", "area_labels"]) {
     _assertJson(raw[key] == null || _isRecord(raw[key]), source, `${key} must be an object`);
     if (raw[key]) for (const [name, value] of Object.entries(raw[key]))
       _assertJson(_isString(value), source, `${key}.${name} must be a string`);
   }
+  _assertJson(raw.english_tiers == null || _isRecord(raw.english_tiers), source,
+    "english_tiers must be an object");
+  if (raw.english_tiers) for (const [name, value] of Object.entries(raw.english_tiers))
+    _assertJson(_validStringArray(value), source, `english_tiers.${name} must be a string array`);
   _assertJson(raw.flex_recognition == null || _isRecord(raw.flex_recognition), source,
     "flex_recognition must be an object");
   if (raw.flex_recognition) for (const [name, value] of Object.entries(raw.flex_recognition))
@@ -586,10 +590,18 @@ function _validateAreaCodes(raw, source = "general-education area codes") {
       `flex_recognition.${name} must be a string array`);
   for (const key of ["gwonjang_codes", "junggeup_codes"])
     _assertJson(raw[key] == null || _validStringArray(raw[key]), source, `${key} must be an array of strings`);
-  for (const key of ["note", "gwonjang_note", "junggeup_note"])
+  for (const key of ["note", "legacy_world_note", "gwonjang_note", "junggeup_note"])
     _assertJson(raw[key] == null || _isString(raw[key]), source, `${key} must be a string`);
-  return { codes: raw.codes || {}, exceptions: raw.exceptions || {}, flex_recognition: raw.flex_recognition || {},
-    gwonjang: raw.gwonjang_codes || [], junggeup: raw.junggeup_codes || [] };
+  return {
+    codes: raw.codes || {},
+    exceptions: raw.exceptions || {},
+    legacy_world: raw.legacy_world || {},
+    area_labels: raw.area_labels || {},
+    english_tiers: raw.english_tiers || {},
+    flex_recognition: raw.flex_recognition || {},
+    gwonjang: raw.gwonjang_codes || [],
+    junggeup: raw.junggeup_codes || [],
+  };
 }
 function _validateCodeEquiv(raw, source = "course-code equivalence") {
   _assertJson(_isRecord(raw), source, "expected an object");
@@ -634,8 +646,10 @@ function _validateGyo(raw, source = "general-education rules") {
         `required_one_of[${i}].note must be a string`);
     });
   }
-  for (const key of ["applies", "note"])
+  for (const key of ["applies", "note", "era"])
     _assertJson(raw[key] == null || _isString(raw[key]), source, `${key} must be a string`);
+  _assertJson(raw.writing_req == null || _isRecord(raw.writing_req), source, "writing_req must be an object");
+  _assertJson(raw.foreign_req == null || _isRecord(raw.foreign_req), source, "foreign_req must be an object");
   _assertJson(raw.total_min_diagnostic == null || _isFiniteNumber(raw.total_min_diagnostic), source,
     "total_min_diagnostic must be a number");
   return raw;
@@ -2045,7 +2059,12 @@ function _removeSheets(idSet) {
 async function deleteSheet(i) {
   const id = meta.ids[i];
   if (id == null) return;
-  if (!await askConfirm(`'${meta.names[id]}' 시간표를 삭제할까요?`, "삭제")) return;
+  const name = meta.names[id] || "시간표";
+  const cnt = meta.counts[id] ?? 0;
+  const detail = cnt > 0 ? `담겨 있는 ${cnt}개 강좌도 함께 삭제되며 되돌릴 수 없습니다.` : "삭제한 시간표는 되돌릴 수 없습니다.";
+  if (!await askConfirmModal(`'${name}' 시간표를 삭제할까요?`, {
+    title: "시간표 삭제", detail, okLabel: "삭제", danger: true,
+  })) return;
   _removeSheets(new Set([id]));
 }
 // rename in place: the tab turns into a text box (Enter/blur saves, Esc cancels)
@@ -4691,10 +4710,25 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   const gyBuckets = (ruleset && ruleset.buckets) || [];
   const byKey = {}; gyBuckets.forEach((b) => { byKey[b.key] = b; });
   const flexRecog = (areaCodes && areaCodes.flex_recognition) || {};
-  const fineOf = (sb) => {            // 예외목록 우선, 없으면 코드 접두사 → 세부영역
+  const isLegacyEra = ruleset?.era === "2022" || gyBuckets.some((b) => b.key === "world");
+  const areaLabels = (areaCodes && areaCodes.area_labels) || {};
+  const fineInfo = (sb) => {
     const s = String(sb || "");
-    return ((areaCodes && areaCodes.exceptions) || {})[s] || ((areaCodes && areaCodes.codes) || {})[s.split(".")[0]] || "";
+    if (isLegacyEra && areaCodes?.legacy_world?.[s]) {
+      return { fine: areaCodes.legacy_world[s], viaLegacy: true };
+    }
+    const fine = ((areaCodes && areaCodes.exceptions) || {})[s]
+      || ((areaCodes && areaCodes.codes) || {})[s.split(".")[0]] || "";
+    return { fine, viaLegacy: false };
   };
+  const fineOf = (sb) => fineInfo(sb).fine;
+  const CLAVES_GROUP = {
+    w_lang: "culture", w_art: "culture", culture: "culture",
+    w_hist: "history", history: "history",
+    w_pol: "human", w_soc: "human", human: "human",
+    w_tech: "scisense", w_life: "scisense", scisense: "scisense",
+  };
+  const areaKeyFor = (bk, f) => (bk === "claves" ? (CLAVES_GROUP[f] || f) : f);
   // 과목이 들어갈 수 있는 버킷 키 목록(버킷 순서 유지). 통계처럼 교차인정(flex_recognition) 규칙이 있으면 여러 버킷에 적격.
   const eligOf = (r) => {
     const ov = _gradAreaOv[r.sbjt_cd];
@@ -4710,7 +4744,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     bucketCr[bk] += r.credits;
     const f = fineOf(r.sbjt_cd), bdef = byKey[bk];
     if (f && bdef && (bdef.areas || []).includes(f)) {   // 영역 카운트·하위영역 학점은 해당 버킷 소속 세부영역만 (override·flex 오염 방지)
-      bucketAreas[bk].add(f);
+      bucketAreas[bk].add(areaKeyFor(bk, f));
       bucketFineCr[bk][f] = (bucketFineCr[bk][f] || 0) + r.credits;
     }
   };
@@ -4824,6 +4858,14 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   // 3) 교양 (degree tracks only)
   if (track.general && ruleset) {
     const gen = el("section", { className: "grad-sec" }, el("h3", {}, `교양 · ${ruleset.college || "공통교육과정"}`));
+    const engTiers = (areaCodes && areaCodes.english_tiers) || {};
+    const engBasicSet = new Set(engTiers.basic || []);
+    const eng1Set = new Set(engTiers.eng1 || []);
+    const eng2Set = new Set(engTiers.eng2 || []);
+    const engAdvSet = new Set(engTiers.adv || []);
+    const engAllSet = new Set([...engBasicSet, ...eng1Set, ...eng2Set, ...engAdvSet]);
+    const jungSet = new Set((areaCodes && areaCodes.junggeup) || []);
+
     gyBuckets.forEach((b) => {
       const nm = b.pick_min_areas ? `${b.name} · ${bucketAreas[b.key].size}/${b.pick_min_areas}영역` : b.name;
       gen.append(_gradBar(nm, bucketCr[b.key], b.min, "학점"));
@@ -4831,10 +4873,74 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
         if (am.ref) gen.append(el("div", { className: "grad-note" }, `└ ${am.label || "참고 하위영역"}: ${areaMinCr(b, am)}/${am.min}학점 (참고·비강제)`));
         else gen.append(_gradBar(`└ ${am.label || "필수 하위영역"}`, areaMinCr(b, am), am.min, "학점"));
       });
+      // 글쓰기와 말하기 / 사고와 표현 세부 과목 체크리스트
+      if ((b.key === "writing" || b.key === "writingB") && ruleset.writing_req?.items?.length) {
+        const wbox = el("div", { className: "gy-chk-box" });
+        ruleset.writing_req.items.forEach((it) => {
+          const done = (it.codes || []).some((cd) => takenCodes.has(cd));
+          wbox.append(chkItem(it.label, done, (it.codes || [])[0]));
+        });
+        if (ruleset.writing_req.note) wbox.append(el("div", { className: "grad-note" }, "· " + ruleset.writing_req.note));
+        gen.append(wbox);
+      }
+      // 외국어 / 영어 단계별 체크리스트 (+ 인문대 제2외국어 9학점·중급이상)
+      if (b.key === "foreign" && ruleset.foreign_req) {
+        const freq = ruleset.foreign_req;
+        const fRows = gyRows.filter((r) => fineOf(r.sbjt_cd) === "foreign");
+        const basicTaken = fRows.filter((r) => engBasicSet.has(r.sbjt_cd));
+        const eng1Taken = fRows.filter((r) => eng1Set.has(r.sbjt_cd));
+        const eng2Taken = fRows.filter((r) => eng2Set.has(r.sbjt_cd));
+        const advTaken = fRows.filter((r) => engAdvSet.has(r.sbjt_cd));
+        const engRows = [...eng1Taken, ...eng2Taken, ...advTaken];
+        const engCr = engRows.reduce((s, r) => s + r.credits, 0);
+        const fbox = el("div", { className: "gy-chk-box" });
+
+        if (freq.english_progression) {
+          let engLabel, engDone = false, engHintCode = "F21.101";
+          if (eng1Taken.length && (eng2Taken.length || advTaken.length)) {
+            engDone = engCr >= 6;
+            engLabel = `영어 단계 이수: 대학영어 1 + 상위 단계 (${engCr}학점)`;
+          } else if (eng1Taken.length) {
+            engLabel = `영어 단계 이수: 대학영어 1 이수 → 다음 단계(대학영어 2·고급영어) 1과목 추가 필요 (총 6학점)`;
+            engHintCode = "F21.201";
+          } else if (eng2Taken.length && advTaken.length) {
+            engDone = engCr >= 6;
+            engLabel = `영어 단계 이수: 대학영어 2 + 고급영어 (${engCr}학점)`;
+          } else if (eng2Taken.length) {
+            engLabel = `영어 단계 이수: 대학영어 2 이수 → 다음 단계(고급영어) 1과목 추가 필요 (총 6학점)`;
+            engHintCode = "F21.301";
+          } else if (advTaken.length) {
+            engDone = true;
+            engLabel = `영어 단계 이수: 고급영어 ${advTaken.length}과목(${engCr}학점) — 고급영어 배치 기준 충족`;
+          } else {
+            engLabel = `영어 이수 확인: 고급영어 배치 시 1과목(3학점), 대학영어 1·2 배치 시 다음 단계 포함 2과목(6학점)`;
+            engHintCode = "F21.101";
+          }
+          fbox.append(chkItem(engLabel, engDone, engDone ? "" : engHintCode));
+          if (basicTaken.length) {
+            fbox.append(el("div", { className: "grad-note" },
+              "⚠ 기초영어는 필수 영어(대학영어 1·2/고급영어) 대체 불가 — 상위 단계 추가 이수 필요"));
+          }
+        }
+        if (freq.second_lang_min) {
+          const secRows = fRows.filter((r) => !engAllSet.has(r.sbjt_cd));
+          const secCr = secRows.reduce((s, r) => s + r.credits, 0);
+          fbox.append(chkItem(`제2외국어 ${secCr}/${freq.second_lang_min}학점`, secCr >= freq.second_lang_min, ""));
+          if (freq.second_lang_junggeup) {
+            const secJung = secRows.filter((r) => jungSet.has(r.sbjt_cd) || jungSet.has(canon(r.sbjt_cd)));
+            fbox.append(chkItem(
+              `제2외국어 중급 이상 ${secJung.length}/${freq.second_lang_junggeup}과목`,
+              secJung.length >= freq.second_lang_junggeup, ""));
+          }
+        }
+        if (freq.note) fbox.append(el("div", { className: "grad-note" }, "· " + freq.note));
+        gen.append(fbox);
+      }
     });
     gen.append(...gradNotesBlock(ruleset.notes));
     // 권장과목(*)·중급이상 같은 '코드 목록 중 N과목' 요건 — 자문(advisory), 졸업 판정(ok)에는 미반영(오탈락 방지)
     (ruleset.required_one_of || []).forEach((req) => {
+      if (req.list === "junggeup" && ruleset.foreign_req?.second_lang_junggeup) return;  // 외국어 체크리스트에 통합 표시
       const poolSet = new Set((areaCodes && areaCodes[req.list]) || []);
       const matched = gyRows.filter((r) => poolSet.has(r.sbjt_cd) || poolSet.has(canon(r.sbjt_cd)));
       const need = req.min_courses || 1;
@@ -4853,12 +4959,23 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     if (!gyRows.length) gen.append(el("div", { className: "grad-note" }, "선택한 시간표에 교양 강좌가 없습니다."));
     gyRows.forEach((r) => {
       const cur = assign.has(r) ? assign.get(r) : "";
-      const sel = el("select", { className: "gy-area" + (cur ? "" : " unset"),
+      const { fine, viaLegacy } = fineInfo(r.sbjt_cd);
+      const fineLabel = areaLabels[fine] || "";
+      const isKnownElective = !cur && !!fine;
+      const emptyOptLabel = isKnownElective ? `자유선택 (${fineLabel})` : "미분류";
+      const sel = el("select", { className: "gy-area" + (cur || isKnownElective ? "" : " unset"),
         onchange: (e) => { _gradAreaOv[r.sbjt_cd] = e.target.value; _gradSave(GRAD_AREA_KEY, _gradAreaOv); renderGrad(); } },
-        el("option", { value: "" }, "미분류"),
+        el("option", { value: "" }, emptyOptLabel),
         ...gyBuckets.map((b) => el("option", { value: b.key }, b.name)));
       sel.value = cur;
-      gen.append(el("div", { className: "gy-row" }, el("span", { className: "gy-name" }, `${r.name} (${r.credits})`), sel));
+      const badge = fineLabel
+        ? el("span", {
+            className: "gy-fine" + (viaLegacy ? " legacy-hit" : ""),
+            title: viaLegacy ? "2025 개편 코드를 구 편람 동일 과목명 기준으로 대조함 (학과 최종 확인 권장)" : "",
+          }, viaLegacy ? `${fineLabel} · 구 편람 대조` : fineLabel)
+        : document.createTextNode("");
+      gen.append(el("div", { className: "gy-row" },
+        el("span", { className: "gy-name" }, `${r.name} (${r.credits})`, badge), sel));
     });
     sections.push(gen);
   }
@@ -5114,6 +5231,52 @@ function askConfirm(text, okLabel = "확인") {
   return new Promise((resolve) => {
     showToast(text, [{ label: okLabel, onClick: () => resolve(true) },
                      { label: "취소", onClick: () => resolve(false) }], { sticky: true });
+  });
+}
+function askConfirmModal(text, { title = "확인", detail = "", okLabel = "확인", cancelLabel = "취소", danger = false } = {}) {
+  const dlg = $("#confirmModal");
+  if (!dlg || typeof dlg.showModal !== "function") return askConfirm(text, okLabel);
+  const prevFocus = document.activeElement;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      dlg.removeEventListener("cancel", onCancel);
+      dlg.removeEventListener("click", onBackdrop);
+      if (dlg.open) dlg.close();
+      dlg.classList.add("hidden");
+      prevFocus?.focus?.();
+      resolve(ok);
+    };
+    const onCancel = (e) => { e.preventDefault(); finish(false); };
+    const onBackdrop = (e) => {
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) finish(false);
+    };
+    const okBtn = el("button", {
+      type: "button", className: "confirm-ok" + (danger ? " danger" : ""),
+      onclick: () => finish(true),
+    }, okLabel);
+    const cancelBtn = el("button", {
+      type: "button", className: "ghost confirm-cancel",
+      onclick: () => finish(false),
+    }, cancelLabel);
+    dlg.replaceChildren(
+      el("div", { className: "cm-head" },
+        el("h3", { id: "confirmTitle" }, title),
+        el("button", { type: "button", className: "d-close", "aria-label": "닫기", onclick: () => finish(false) }, icon("close"))),
+      el("div", { className: "cm-body", id: "confirmMsg" },
+        el("strong", {}, text),
+        ...(detail ? [el("div", { style: "margin-top:6px" }, detail)] : [])),
+      el("div", { className: "cm-foot" }, cancelBtn, okBtn),
+    );
+    dlg.addEventListener("cancel", onCancel);
+    dlg.addEventListener("click", onBackdrop);
+    dlg.classList.remove("hidden");
+    dlg.showModal();
+    cancelBtn.focus();
   });
 }
 function showToast(text, actions, { sticky = false } = {}) {

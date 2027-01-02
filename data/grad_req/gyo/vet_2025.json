@@ -4,13 +4,113 @@
   "applies": "2025·2026",
   "total_min": 42,
   "buckets": [
-    { "key": "writing", "name": "글쓰기와 말하기", "min": 4, "areas": ["writing"] },
-    { "key": "foreign", "name": "외국어", "min": 6, "areas": ["foreign"] },
-    { "key": "math", "name": "수학", "min": 3, "areas": ["math", "stat"] },
-    { "key": "science", "name": "과학", "min": 4, "areas": ["physics", "chem", "bio", "earth", "science"] },
-    { "key": "claves", "name": "지성의 열쇠", "min": 9, "areas": ["culture", "history", "human", "scisense"], "pick_min_areas": 3 },
-    { "key": "veritas", "name": "베리타스", "min": 3, "areas": ["veritas"] },
-    { "key": "extension", "name": "지성의 확장", "min": 7, "areas": ["x_engage", "x_creative", "x_arts", "x_seminar", "x_classics"] }
+    {
+      "key": "writing",
+      "name": "글쓰기와 말하기",
+      "min": 4,
+      "areas": [
+        "writing"
+      ]
+    },
+    {
+      "key": "foreign",
+      "name": "외국어",
+      "min": 6,
+      "areas": [
+        "foreign"
+      ]
+    },
+    {
+      "key": "math",
+      "name": "수학",
+      "min": 3,
+      "areas": [
+        "math",
+        "stat"
+      ]
+    },
+    {
+      "key": "science",
+      "name": "과학",
+      "min": 4,
+      "areas": [
+        "physics",
+        "chem",
+        "bio",
+        "earth",
+        "science"
+      ]
+    },
+    {
+      "key": "claves",
+      "name": "지성의 열쇠",
+      "min": 9,
+      "areas": [
+        "culture",
+        "w_lang",
+        "w_art",
+        "history",
+        "w_hist",
+        "human",
+        "w_pol",
+        "w_soc",
+        "scisense",
+        "w_tech",
+        "w_life"
+      ],
+      "pick_min_areas": 3
+    },
+    {
+      "key": "veritas",
+      "name": "베리타스",
+      "min": 3,
+      "areas": [
+        "veritas"
+      ]
+    },
+    {
+      "key": "extension",
+      "name": "지성의 확장",
+      "min": 7,
+      "areas": [
+        "x_engage",
+        "x_creative",
+        "x_pe",
+        "x_art_prac",
+        "x_arts",
+        "x_seminar",
+        "x_classics"
+      ]
+    }
   ],
-  "notes": ["베리타스 강좌 2는 고학년 대상이라 이수 대상에서 제외.", "지성의 확장 = 공감과 공존·자율과 창의·예술과 체육·학부생 세미나. (지식의 세계는 수의예과 미인정 — 2026-1 수강편람 p87~88 확인.)"]
+  "notes": [
+    "베리타스 강좌 2는 고학년 대상이라 이수 대상에서 제외.",
+    "지성의 확장 = 공감과 공존·자율과 창의·예술과 체육·학부생 세미나. (지식의 세계는 수의예과 미인정 — 2026-1 수강편람 p87~88 확인.)"
+  ],
+  "era": "2025",
+  "writing_req": {
+    "items": [
+      {
+        "label": "대학 글쓰기 1",
+        "codes": [
+          "F11.101",
+          "L0440.000600",
+          "031.001"
+        ]
+      },
+      {
+        "label": "대학 글쓰기 2: 과학기술글쓰기",
+        "codes": [
+          "F11.203",
+          "F11.204",
+          "L0440.000900",
+          "031.004"
+        ]
+      }
+    ]
+  },
+  "foreign_req": {
+    "english_progression": true,
+    "note": "대학영어 1·2 이수 시 다음 단계 포함 2과목(6학점) 필수, 고급영어 배치 시 고급영어 1과목(3학점)으로 영어 요건 충족(나머지 외국어 학점은 제2외국어·영어 선택; TEPS 면제 기준은 단과대 확인)."
+  }
 }

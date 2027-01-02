@@ -58,7 +58,7 @@ class SemesterSafetyFlow(WebTestCase):
             page.keyboard.press("Enter")
             page.wait_for_function("() => document.querySelector('#activeName').textContent === '플랜 B'")
             page.click("#ttSheets .tt-sheet.active .sheet-x")
-            page.locator("#toast .toast-act", has_text="삭제").click()
+            page.locator("#confirmModal:not(.hidden) .confirm-ok", has_text="삭제").click()
             page.wait_for_function("() => !document.querySelector('#ttSheets').textContent.includes('플랜 B')")
             # a semester without sheets stays empty after a reload (no other semester's sheet)
             page.evaluate("(k) => switchSemester(k)", c)

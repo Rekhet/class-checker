@@ -5,10 +5,85 @@
   "total_min": 46,
   "total_min_diagnostic": 36,
   "buckets": [
-    { "key": "writing", "name": "글쓰기와 말하기", "min": 4, "areas": ["writing"] },
-    { "key": "foreign", "name": "외국어", "min": 6, "areas": ["foreign"] },
-    { "key": "msc", "name": "수학·과학·컴퓨팅", "min": 24, "areas": ["math", "stat", "physics", "chem", "bio", "earth", "computing", "science"] },
-    { "key": "claves", "name": "지성의 열쇠", "min": 9, "areas": ["culture", "history", "human"] },
-    { "key": "veritas", "name": "베리타스", "min": 3, "areas": ["veritas"] }
-  ]
+    {
+      "key": "writing",
+      "name": "글쓰기와 말하기",
+      "min": 4,
+      "areas": [
+        "writing"
+      ]
+    },
+    {
+      "key": "foreign",
+      "name": "외국어",
+      "min": 6,
+      "areas": [
+        "foreign"
+      ]
+    },
+    {
+      "key": "msc",
+      "name": "수학·과학·컴퓨팅",
+      "min": 24,
+      "areas": [
+        "math",
+        "stat",
+        "physics",
+        "chem",
+        "bio",
+        "earth",
+        "computing",
+        "science"
+      ]
+    },
+    {
+      "key": "claves",
+      "name": "지성의 열쇠",
+      "min": 9,
+      "areas": [
+        "culture",
+        "w_lang",
+        "w_art",
+        "history",
+        "w_hist",
+        "human",
+        "w_pol",
+        "w_soc"
+      ]
+    },
+    {
+      "key": "veritas",
+      "name": "베리타스",
+      "min": 3,
+      "areas": [
+        "veritas"
+      ]
+    }
+  ],
+  "era": "2025",
+  "writing_req": {
+    "items": [
+      {
+        "label": "대학 글쓰기 1",
+        "codes": [
+          "F11.101",
+          "L0440.000600",
+          "031.001"
+        ]
+      },
+      {
+        "label": "대학 글쓰기 2: 과학기술글쓰기",
+        "codes": [
+          "F11.203",
+          "F11.204",
+          "L0440.000900",
+          "031.004"
+        ]
+      }
+    ]
+  },
+  "foreign_req": {
+    "english_progression": true,
+    "note": "대학영어 1·2 이수 시 다음 단계 포함 2과목(6학점) 필수, 고급영어 배치 시 고급영어 1과목(3학점)으로 영어 요건 충족(나머지 외국어 학점은 제2외국어·영어 선택; TEPS 면제 기준은 단과대 확인)."
+  }
 }
