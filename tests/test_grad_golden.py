@@ -87,10 +87,41 @@ async () => {
       || (areaCodes.exceptions || {})[sb] || (areaCodes.codes || {})[String(sb).split(".")[0]] || "";
     const grad = [...reqRows, ...sel];
     const usedG = new Set(grad.map((r) => r.sbjt_cd));
+    const addByCodeList = (codes) => {
+      for (const cd of codes || []) {
+        const c = byCode.get(cd);
+        if (c && !usedG.has(c.sbjt_cd)) { grad.push(asRow(c)); usedG.add(c.sbjt_cd); return Number(c.credits) || 0; }
+      }
+      return 0;
+    };
+    const engTiers = areaCodes.english_tiers || {};
+    const engAllSet = new Set([...(engTiers.basic || []), ...(engTiers.eng1 || []), ...(engTiers.eng2 || []), ...(engTiers.adv || [])]);
+    const jungSet = new Set(areaCodes.junggeup || []);
     for (const bk of (ruleset && ruleset.buckets) || []) {
       const pools = (bk.areas || []).map((a) => [...byCode.values()].filter((c) =>
         (c.classification || []).includes("교양") && fineOf(c.sbjt_cd) === a && !usedG.has(c.sbjt_cd)));
       let got = 0;
+      if ((bk.key === "writing" || bk.key === "writingB") && ruleset.writing_req?.items?.length) {
+        for (const it of ruleset.writing_req.items) got += addByCodeList(it.codes);
+      }
+      if (bk.key === "foreign" && ruleset.foreign_req) {
+        const fr = ruleset.foreign_req;
+        const mode = fr.mode || (fr.english_progression ? "hum_progression" : "");
+        if (mode === "hum_progression") {
+          got += addByCodeList(engTiers.adv || []);
+          const secPool = [...byCode.values()].filter((c) => (c.classification || []).includes("교양") && fineOf(c.sbjt_cd) === "foreign" && !engAllSet.has(c.sbjt_cd) && !usedG.has(c.sbjt_cd));
+          const jungOne = secPool.find((c) => jungSet.has(c.sbjt_cd) || jungSet.has(codeEquiv[c.sbjt_cd] || c.sbjt_cd));
+          if (jungOne) { grad.push(asRow(jungOne)); usedG.add(jungOne.sbjt_cd); got += Number(jungOne.credits) || 0; }
+          let secGot = jungOne ? (Number(jungOne.credits) || 0) : 0;
+          for (const c of secPool) {
+            if (secGot >= (fr.second_lang_min || 9)) break;
+            if (usedG.has(c.sbjt_cd)) continue;
+            grad.push(asRow(c)); usedG.add(c.sbjt_cd); secGot += Number(c.credits) || 0; got += Number(c.credits) || 0;
+          }
+        } else {
+          got += addByCodeList([...(engTiers.adv || []), ...(engTiers.eng2 || []), ...(engTiers.eng1 || [])]);
+        }
+      }
       for (const am of bk.area_min || []) {
         let amGot = 0;
         for (const a of am.areas || []) {

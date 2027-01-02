@@ -4544,13 +4544,17 @@ async function _gradRequired(spec, year) {
   _gradReqCache[ck] = [...map.values()];
   return _gradReqCache[ck];
 }
-function _gradBar(label, have, need, unit) {
-  const ok = have >= need, pct = need ? Math.min(100, Math.round(have / need * 100)) : 100;
-  return el("div", { className: "grad-card" + (ok ? " ok" : "") },
+function _gradBar(label, have, need, unit, okOverride = null, warnHint = "") {
+  const creditOk = have >= need;
+  const ok = okOverride == null ? creditOk : (creditOk && !!okOverride);
+  const partial = creditOk && !ok;
+  const pct = need ? Math.min(100, Math.round(have / need * 100)) : 100;
+  return el("div", { className: "grad-card" + (ok ? " ok" : (partial ? " partial" : "")) },
     el("div", { className: "gc-top" },
       el("span", { className: "gc-label" }, label),
       el("span", { className: "gc-num" }, `${have} / ${need}${unit || ""}`)),
-    el("div", { className: "gc-track" }, el("div", { className: "gc-fill", style: `width:${pct}%` })));
+    el("div", { className: "gc-track" }, el("div", { className: "gc-fill", style: `width:${pct}%` })),
+    ...(partial && warnHint ? [el("div", { className: "gc-sub" }, warnHint)] : []));
 }
 // ----- 전공 구성(major list): entries typed 주전공/복수전공/부전공. Track auto-derived. -----
 const GRAD_TYPE_LABEL = { main: "주전공", double: "복수전공", minor: "부전공", union: "연합·연계전공" };
@@ -4994,12 +4998,145 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   // 학문의 세계 교차배분(pre-25): 하위영역 학점 하한 — 인문·사회계는 자연계 영역 ≥N, 자연·공계는 인문계 영역 ≥N
   const areaMinCr = (b, am) => (am.areas || []).reduce((s, a) => s + ((bucketFineCr[b.key] || {})[a] || 0), 0);
 
+  // 전공선택필수: 전공선택 내 부분집합 게이트. 학점은 전공선택에 이미 산입되므로 reqCreditsFixed(전공필수 학점)에는 넣지 않는다.
+  // slots[] 각각이 한 '과목'(유사교과 codes[] 중 1과목만 인정); min_slots개 이상의 slot을 채워야 함.
+  const selReq = track.select_required;
+  let selReqSlots = 0, selReqDone = 0;
+  let selReqItems = [];
+  if (selReq && Array.isArray(selReq.slots) && selReq.slots.length) {
+    selReqSlots = selReq.min_slots != null ? selReq.min_slots : selReq.slots.length;
+    selReqItems = selReq.slots.map((s) => {
+      const done = (s.codes || []).some((cd) => takenCodes.has(cd));
+      if (done) selReqDone++;
+      return { label: s.name, code: (s.codes || [])[0], done };
+    });
+  }
+
+  let majorAllMet = majorCr >= track.major_min_credits && reqDoneN >= reqTotalN && !suriIllegal;
+  if (track.select_min > 0) majorAllMet = majorAllMet && majorSelRows.length >= track.select_min;
+  if (selectMinCredits > 0) majorAllMet = majorAllMet && selectCredits >= selectMinCredits;
+  if (selReqSlots > 0) majorAllMet = majorAllMet && selReqDone >= selReqSlots;
+
+  // 교양 세부 요건 사전 판정 (글쓰기 필수과목, 단대·학번별 외국어 요건, 버킷별 영역·하위영역)
+  const wItems = (ruleset?.writing_req?.items || []).map((it) => {
+    const direct = (it.codes || []).some((cd) => takenCodes.has(cd));
+    const viaSub = !direct && (it.substitute_codes || []).some((cd) => takenCodes.has(cd));
+    return {
+      label: viaSub && it.substitute_label ? `${it.label} (${it.substitute_label} 대체)` : it.label,
+      done: direct || viaSub,
+      viaSub,
+      subCr: viaSub ? (Number(it.substitute_credits) || 0) : 0,
+      code: (it.codes || [])[0] || "",
+    };
+  });
+  const writingDoneN = wItems.filter((x) => x.done).length;
+  const writingReqMet = !wItems.length || writingDoneN >= wItems.length;
+  const writingSubCr = wItems.reduce((s, x) => s + x.subCr, 0);
+
+  const engTiers = (areaCodes && areaCodes.english_tiers) || {};
+  const engBasicSet = new Set(engTiers.basic || []);
+  const eng1Set = new Set(engTiers.eng1 || []);
+  const eng2Set = new Set(engTiers.eng2 || []);
+  const engAdvSet = new Set(engTiers.adv || []);
+  const engAllSet = new Set([...engBasicSet, ...eng1Set, ...eng2Set, ...engAdvSet]);
+  const jungSet = new Set((areaCodes && (areaCodes.junggeup || areaCodes.junggeup_codes)) || []);
+
+  const rawFreq = ruleset && ruleset.foreign_req;
+  const batchFreq = rawFreq?.by_batch?.[String(entry.year)];
+  const freq = rawFreq ? (batchFreq ? { ...rawFreq, ...batchFreq } : rawFreq) : null;
+  const fRows = gyRows.filter((r) => fineOf(r.sbjt_cd) === "foreign");
+  const basicTaken = fRows.filter((r) => engBasicSet.has(r.sbjt_cd));
+  const eng1Taken = fRows.filter((r) => eng1Set.has(r.sbjt_cd));
+  const eng2Taken = fRows.filter((r) => eng2Set.has(r.sbjt_cd));
+  const advTaken = fRows.filter((r) => engAdvSet.has(r.sbjt_cd));
+  const engRows = [...eng1Taken, ...eng2Taken, ...advTaken];
+  const engCr = engRows.reduce((s, r) => s + r.credits, 0);
+  const secRows = fRows.filter((r) => !engAllSet.has(r.sbjt_cd));
+  const secCr = secRows.reduce((s, r) => s + r.credits, 0);
+  const secJung = secRows.filter((r) => jungSet.has(r.sbjt_cd) || jungSet.has(canon(r.sbjt_cd)));
+  const tepsExempt = !!(_gradState.tepsExempt || {})[blkIdx];
+
+  const foreignMode = freq?.mode || (freq?.english_progression ? "hum_progression" : "");
+  let foreignReqMet = true;
+  let humEngDone = false, humEngLabel = "", humEngHintCode = "F21.101";
+  let vetHasEng = false, vetHasTwo = false, vetAdvSpeaking = false;
+  const tepsMinCourses = freq?.min_courses || 2;
+  let tepsHasCourses = true, tepsEngMet = true;
+  if (freq && gyBuckets.some((b) => b.key === "foreign")) {
+    if (foreignMode === "hum_progression") {
+      if (eng1Taken.length && (eng2Taken.length || advTaken.length)) {
+        humEngDone = engCr >= 6;
+        humEngLabel = `영어 단계 이수: 대학영어 1 + 상위 단계 (${engCr}학점)`;
+      } else if (eng1Taken.length) {
+        humEngLabel = `영어 단계 이수: 대학영어 1 이수 → 다음 단계(대학영어 2·고급영어) 1과목 추가 필요 (총 6학점)`;
+        humEngHintCode = "F21.201";
+      } else if (eng2Taken.length && advTaken.length) {
+        humEngDone = engCr >= 6;
+        humEngLabel = `영어 단계 이수: 대학영어 2 + 고급영어 (${engCr}학점)`;
+      } else if (eng2Taken.length) {
+        humEngLabel = `영어 단계 이수: 대학영어 2 이수 → 다음 단계(고급영어) 1과목 추가 필요 (총 6학점)`;
+        humEngHintCode = "F21.301";
+      } else if (advTaken.length) {
+        humEngDone = true;
+        humEngLabel = `영어 단계 이수: 고급영어 ${advTaken.length}과목(${engCr}학점) — 고급영어 배치 기준 충족`;
+      } else {
+        humEngLabel = `영어 이수 확인: 고급영어 배치 시 1과목(3학점), 대학영어 1·2 배치 시 다음 단계 포함 2과목(6학점)`;
+        humEngHintCode = "F21.101";
+      }
+      const secMin = freq.second_lang_min || 0;
+      const secJungMin = freq.second_lang_junggeup || 0;
+      foreignReqMet = humEngDone && (!secMin || secCr >= secMin) && (!secJungMin || secJung.length >= secJungMin);
+    } else if (foreignMode === "vet_eng_plus_any") {
+      vetHasEng = engRows.length >= 1;
+      vetHasTwo = fRows.length >= (freq.min_courses || 2);
+      vetAdvSpeaking = (freq.adv_speaking_codes || []).some((cd) => takenCodes.has(cd));
+      foreignReqMet = vetHasEng && vetHasTwo;
+    } else if (foreignMode === "teps_eng1") {
+      tepsHasCourses = fRows.length >= tepsMinCourses;
+      tepsEngMet = engRows.length >= 1 || tepsExempt;
+      foreignReqMet = tepsHasCourses && tepsEngMet;
+    }
+  }
+
+  const bucketEval = {};
+  gyBuckets.forEach((b) => {
+    const isWriting = b.key === "writing" || b.key === "writingB";
+    const isForeign = b.key === "foreign";
+    const needMin = isWriting ? Math.max(0, b.min - writingSubCr) : b.min;
+    const crOk = bucketCr[b.key] >= needMin;
+    const areasOk = !b.pick_min_areas || bucketAreas[b.key].size >= b.pick_min_areas;
+    const subAreasOk = (b.area_min || []).every((am) => am.ref || areaMinCr(b, am) >= am.min);
+    const extraOk = (isWriting ? writingReqMet : true) && (isForeign ? foreignReqMet : true);
+    const met = crOk && areasOk && subAreasOk && extraOk;
+    let warnHint = "";
+    if (crOk && !met) {
+      if (isWriting && !writingReqMet) warnHint = `필수 과목 미충족 (${writingDoneN}/${wItems.length})`;
+      else if (isForeign && !foreignReqMet) warnHint = "외국어 세부 요건 미충족";
+      else if (!areasOk) warnHint = `영역 수 미충족 (${bucketAreas[b.key].size}/${b.pick_min_areas}영역)`;
+      else if (!subAreasOk) warnHint = "하위 영역 학점 미충족";
+    }
+    bucketEval[b.key] = { needMin, crOk, met, warnHint };
+  });
+
+  const deptGenMet = (g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
+  const engMin = track.english_min_courses ?? spec.english_min_courses ?? 1;
+  const engFound = rows.filter((r) => r.lang === "영어").length;
+  const engUnknown = rows.filter((r) => r.lang == null).length;
+  const engManual = !!(_gradState.eng || {})[blkIdx];
+  const engMet = !track.general || engFound >= engMin || engManual;
+  const gyAllMet = !track.general || (
+    gyTotal >= ((ruleset && ruleset.total_min) || 0)
+    && gyBuckets.every((b) => bucketEval[b.key].met)
+    && (spec.dept_required_general || []).every(deptGenMet)
+  );
+  const ok = majorAllMet && (!track.general || (totalCr >= spec.total_credits && gyAllMet && engMet));
+
   const sections = [];
   // 1) summary — 졸업/교양 only for tracks that earn the degree (심화전공·다전공 주전공)
   const cards = [];
-  if (track.general) cards.push(_gradBar("졸업 학점", totalCr, spec.total_credits, "학점"));
-  cards.push(_gradBar(`전공 학점 · ${track.name}`, majorCr, track.major_min_credits, "학점"));
-  if (track.general) cards.push(_gradBar("교양 학점", gyTotal, (ruleset && ruleset.total_min) || 0, "학점"));
+  if (track.general) cards.push(_gradBar("졸업 학점", totalCr, spec.total_credits, "학점", ok, "세부 요건 미충족"));
+  cards.push(_gradBar(`전공 학점 · ${track.name}`, majorCr, track.major_min_credits, "학점", majorAllMet, "전공 세부 요건 미충족"));
+  if (track.general) cards.push(_gradBar("교양 학점", gyTotal, (ruleset && ruleset.total_min) || 0, "학점", gyAllMet, "교양 세부 요건 미충족"));
   sections.push(el("div", { className: "grad-cards" }, ...cards));
 
   // 2) 전공
@@ -5036,17 +5173,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     gi.forEach((it) => chk.append(chkItem(it.label, it.done, it.code, it.pending)));
   });
   major.append(chk);
-  // 전공선택필수: 전공선택 내 부분집합 게이트. 학점은 전공선택에 이미 산입되므로 reqCreditsFixed(전공필수 학점)에는 넣지 않는다.
-  // slots[] 각각이 한 '과목'(유사교과 codes[] 중 1과목만 인정); min_slots개 이상의 slot을 채워야 함.
-  const selReq = track.select_required;
-  let selReqSlots = 0, selReqDone = 0;
-  if (selReq && Array.isArray(selReq.slots) && selReq.slots.length) {
-    selReqSlots = selReq.min_slots != null ? selReq.min_slots : selReq.slots.length;
-    const selReqItems = selReq.slots.map((s) => {
-      const done = (s.codes || []).some((cd) => takenCodes.has(cd));
-      if (done) selReqDone++;
-      return { label: s.name, code: (s.codes || [])[0], done };
-    });
+  if (selReqSlots > 0) {
     major.append(_gradBar(`전공선택필수 (${Math.min(selReqDone, selReqSlots)}/${selReqSlots}과목)`,
       Math.min(selReqDone, selReqSlots), selReqSlots, "과목"));
     const sc = el("div", { className: "grad-chklist" });
@@ -5091,17 +5218,11 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   if (track.general && ruleset) {
     const eraTag = isLegacyEra ? " · 2024 이전 입학 기준(학문의 기초/세계/선택교양)" : " · 2025+ 공통교육과정";
     const gen = el("section", { className: "grad-sec" }, el("h3", {}, `교양 · ${ruleset.college || "공통교육과정"}${eraTag}`));
-    const engTiers = (areaCodes && areaCodes.english_tiers) || {};
-    const engBasicSet = new Set(engTiers.basic || []);
-    const eng1Set = new Set(engTiers.eng1 || []);
-    const eng2Set = new Set(engTiers.eng2 || []);
-    const engAdvSet = new Set(engTiers.adv || []);
-    const engAllSet = new Set([...engBasicSet, ...eng1Set, ...eng2Set, ...engAdvSet]);
-    const jungSet = new Set((areaCodes && areaCodes.junggeup) || []);
 
     gyBuckets.forEach((b) => {
+      const be = bucketEval[b.key];
       const nm = b.pick_min_areas ? `${b.name} · ${bucketAreas[b.key].size}/${b.pick_min_areas}영역` : b.name;
-      gen.append(_gradBar(nm, bucketCr[b.key], b.min, "학점"));
+      gen.append(_gradBar(nm, bucketCr[b.key], be.needMin, "학점", be.met, be.warnHint));
       (b.area_min || []).forEach((am) => {
         const sub = el("div", { className: "grad-subarea" });
         if (am.ref) sub.append(el("div", { className: "grad-note" }, `${am.label || "참고 하위영역"}: ${areaMinCr(b, am)}/${am.min}학점 (참고·비강제)`));
@@ -5109,65 +5230,52 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
         gen.append(sub);
       });
       // 글쓰기와 말하기 / 사고와 표현 세부 과목 체크리스트
-      if ((b.key === "writing" || b.key === "writingB") && ruleset.writing_req?.items?.length) {
+      if ((b.key === "writing" || b.key === "writingB") && wItems.length) {
         const wbox = el("div", { className: "gy-chk-box" });
-        ruleset.writing_req.items.forEach((it) => {
-          const done = (it.codes || []).some((cd) => takenCodes.has(cd));
-          wbox.append(chkItem(it.label, done, (it.codes || [])[0]));
-        });
+        wItems.forEach((it) => wbox.append(chkItem(it.label, it.done, it.code)));
         if (ruleset.writing_req.note) wbox.append(el("div", { className: "grad-note" }, "· " + ruleset.writing_req.note));
         gen.append(wbox);
       }
-      // 외국어 / 영어 단계별 체크리스트 (+ 인문대 제2외국어 9학점·중급이상)
-      if (b.key === "foreign" && ruleset.foreign_req) {
-        const freq = ruleset.foreign_req;
-        const fRows = gyRows.filter((r) => fineOf(r.sbjt_cd) === "foreign");
-        const basicTaken = fRows.filter((r) => engBasicSet.has(r.sbjt_cd));
-        const eng1Taken = fRows.filter((r) => eng1Set.has(r.sbjt_cd));
-        const eng2Taken = fRows.filter((r) => eng2Set.has(r.sbjt_cd));
-        const advTaken = fRows.filter((r) => engAdvSet.has(r.sbjt_cd));
-        const engRows = [...eng1Taken, ...eng2Taken, ...advTaken];
-        const engCr = engRows.reduce((s, r) => s + r.credits, 0);
+      // 단과대·학번별 외국어 세부 체크리스트
+      if (b.key === "foreign" && freq) {
         const fbox = el("div", { className: "gy-chk-box" });
-
-        if (freq.english_progression) {
-          let engLabel, engDone = false, engHintCode = "F21.101";
-          if (eng1Taken.length && (eng2Taken.length || advTaken.length)) {
-            engDone = engCr >= 6;
-            engLabel = `영어 단계 이수: 대학영어 1 + 상위 단계 (${engCr}학점)`;
-          } else if (eng1Taken.length) {
-            engLabel = `영어 단계 이수: 대학영어 1 이수 → 다음 단계(대학영어 2·고급영어) 1과목 추가 필요 (총 6학점)`;
-            engHintCode = "F21.201";
-          } else if (eng2Taken.length && advTaken.length) {
-            engDone = engCr >= 6;
-            engLabel = `영어 단계 이수: 대학영어 2 + 고급영어 (${engCr}학점)`;
-          } else if (eng2Taken.length) {
-            engLabel = `영어 단계 이수: 대학영어 2 이수 → 다음 단계(고급영어) 1과목 추가 필요 (총 6학점)`;
-            engHintCode = "F21.301";
-          } else if (advTaken.length) {
-            engDone = true;
-            engLabel = `영어 단계 이수: 고급영어 ${advTaken.length}과목(${engCr}학점) — 고급영어 배치 기준 충족`;
-          } else {
-            engLabel = `영어 이수 확인: 고급영어 배치 시 1과목(3학점), 대학영어 1·2 배치 시 다음 단계 포함 2과목(6학점)`;
-            engHintCode = "F21.101";
+        if (foreignMode === "hum_progression") {
+          fbox.append(chkItem(humEngLabel, humEngDone, humEngDone ? "" : humEngHintCode));
+          if (freq.second_lang_min) {
+            fbox.append(chkItem(`제2외국어 ${secCr}/${freq.second_lang_min}학점`, secCr >= freq.second_lang_min, ""));
+            if (freq.second_lang_junggeup) {
+              fbox.append(chkItem(
+                `제2외국어 중급 이상 ${secJung.length}/${freq.second_lang_junggeup}과목`,
+                secJung.length >= freq.second_lang_junggeup, ""));
+            }
           }
-          fbox.append(chkItem(engLabel, engDone, engDone ? "" : engHintCode));
-          if (basicTaken.length) {
-            fbox.append(el("div", { className: "grad-flag warn" },
-              icon("warning", "is-sm"),
-              el("span", {}, "기초영어는 필수 영어(대학영어 1·2/고급영어) 대체 불가 — 상위 단계 추가 이수 필요")));
+        } else if (foreignMode === "vet_eng_plus_any") {
+          fbox.append(chkItem(`외국어 총 ${fRows.length}/${freq.min_courses || 2}과목 이상`, vetHasTwo, ""));
+          fbox.append(chkItem(
+            vetHasEng ? `영어 1과목 이상 이수 (${engRows.length}과목)` : "영어 1과목 필수 (기초영어 제외)",
+            vetHasEng, vetHasEng ? "" : "F21.101"));
+          if (vetAdvSpeaking) {
+            fbox.append(chkItem("고급영어: 발표 이수 확인 (TEPS 801/New 453 이상 필수 과목)", true, ""));
+          }
+        } else if (foreignMode === "teps_eng1") {
+          const cutoff = freq.teps_cutoff || "900/525";
+          const [oldT, newT] = cutoff.split("/");
+          const cutoffTxt = newT ? `TEPS ${oldT}점(New ${newT}점)` : `TEPS ${oldT}점`;
+          fbox.append(chkItem(`외국어 ${fRows.length}/${tepsMinCourses}과목 이상`, tepsHasCourses, ""));
+          if (engRows.length >= 1) {
+            fbox.append(chkItem(`영어 1과목 이상 이수 (${engRows.length}과목 · ${cutoffTxt} 이하 기준 충족)`, true, ""));
+          } else {
+            fbox.append(chkItem(`영어 1과목 필수 (${cutoffTxt} 이하 해당 시)`, tepsExempt, tepsExempt ? "" : "F21.101"));
+            fbox.append(el("label", { className: "grad-flag eng" + (tepsExempt ? " ok" : "") },
+              el("input", { type: "checkbox", checked: tepsExempt,
+                onchange: (ev) => { (_gradState.tepsExempt || (_gradState.tepsExempt = {}))[blkIdx] = ev.target.checked; _gradSave(GRAD_STATE_KEY, _gradState); renderGrad(); } }),
+              el("span", {}, ` 입학 시 ${cutoffTxt} 초과 (영어 1과목 필수 면제)`)));
           }
         }
-        if (freq.second_lang_min) {
-          const secRows = fRows.filter((r) => !engAllSet.has(r.sbjt_cd));
-          const secCr = secRows.reduce((s, r) => s + r.credits, 0);
-          fbox.append(chkItem(`제2외국어 ${secCr}/${freq.second_lang_min}학점`, secCr >= freq.second_lang_min, ""));
-          if (freq.second_lang_junggeup) {
-            const secJung = secRows.filter((r) => jungSet.has(r.sbjt_cd) || jungSet.has(canon(r.sbjt_cd)));
-            fbox.append(chkItem(
-              `제2외국어 중급 이상 ${secJung.length}/${freq.second_lang_junggeup}과목`,
-              secJung.length >= freq.second_lang_junggeup, ""));
-          }
+        if (basicTaken.length) {
+          fbox.append(el("div", { className: "grad-flag warn" },
+            icon("warning", "is-sm"),
+            el("span", {}, "기초영어는 필수 영어(대학영어 1·2/고급영어) 대체 불가 — 상위 단계 추가 이수 필요")));
         }
         if (freq.note) fbox.append(el("div", { className: "grad-note" }, "· " + freq.note));
         gen.append(fbox);
@@ -5176,7 +5284,7 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
     gen.append(...gradNotesBlock(ruleset.notes));
     // 권장과목(*)·중급이상 같은 '코드 목록 중 N과목' 요건 — 자문(advisory), 졸업 판정(ok)에는 미반영(오탈락 방지)
     (ruleset.required_one_of || []).forEach((req) => {
-      if (req.list === "junggeup" && ruleset.foreign_req?.second_lang_junggeup) return;  // 외국어 체크리스트에 통합 표시
+      if (req.list === "junggeup" && freq?.second_lang_junggeup) return;  // 외국어 체크리스트에 통합 표시
       const poolSet = new Set((areaCodes && areaCodes[req.list]) || []);
       const matched = gyRows.filter((r) => poolSet.has(r.sbjt_cd) || poolSet.has(canon(r.sbjt_cd)));
       const need = req.min_courses || 1;
@@ -5234,21 +5342,14 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   }
 
   // 4) 기타 요건
-  const deptGenMet = (g) => rows.some((r) => r.name === g.name) || gyRows.some((r) => r.name.includes(g.name));
   const extra = el("section", { className: "grad-sec" }, el("h3", {}, "기타 요건"));
-  let engMet = true;
   if (track.general) {
     (spec.dept_required_general || []).forEach((g) => {
-      const ok = deptGenMet(g);
-      extra.append(el("div", { className: "grad-flag" + (ok ? " ok" : "") },
-        icon(ok ? "circleCheck" : "circle", "is-sm"),
+      const met = deptGenMet(g);
+      extra.append(el("div", { className: "grad-flag" + (met ? " ok" : "") },
+        icon(met ? "circleCheck" : "circle", "is-sm"),
         el("span", {}, `${g.name} 필수`)));
     });
-    const engMin = track.english_min_courses ?? spec.english_min_courses ?? 1;
-    const engFound = rows.filter((r) => r.lang === "영어").length;
-    const engUnknown = rows.filter((r) => r.lang == null).length;
-    const engManual = !!(_gradState.eng || {})[blkIdx];
-    engMet = engFound >= engMin || engManual;
     if (engFound >= engMin) {
       extra.append(el("div", { className: "grad-flag ok" },
         icon("circleCheck", "is-sm"),
@@ -5265,20 +5366,6 @@ function _gradAuditBlock(spec, track, rows, required, entry, blkIdx, ruleset, ar
   }
   extra.append(...gradNotesBlock(spec.notes));
   sections.push(extra);
-
-  // overall met/unmet for this entry (mirrors the bars shown)
-  let ok = majorCr >= track.major_min_credits && reqDoneN >= reqTotalN && !suriIllegal;
-  if (track.select_min > 0) ok = ok && majorSelRows.length >= track.select_min;
-  if (selectMinCredits > 0) ok = ok && selectCredits >= selectMinCredits;
-  if (selReqSlots > 0) ok = ok && selReqDone >= selReqSlots;
-  if (track.general) {
-    ok = ok && totalCr >= spec.total_credits && gyTotal >= ((ruleset && ruleset.total_min) || 0)
-      && gyBuckets.every((b) => bucketCr[b.key] >= b.min
-          && (!b.pick_min_areas || bucketAreas[b.key].size >= b.pick_min_areas)
-          && (b.area_min || []).every((am) => am.ref || areaMinCr(b, am) >= am.min))
-      && (spec.dept_required_general || []).every(deptGenMet)
-      && engMet;
-  }
 
   const node = el("section", { className: "grad-block" },
     el("h2", { className: "grad-block-h" },

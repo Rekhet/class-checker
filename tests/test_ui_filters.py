@@ -230,6 +230,61 @@ class UIFiltersRedesignTests(WebTestCase):
               const hstText = rHst.node.textContent;
               const hstFold = rHst.node.querySelector('.grad-fold')?.textContent || '';
 
+              // Credit-only false-pass checks + college- & batch-specific writing/foreign rules
+              // 1) Writing: 대학 글쓰기 1 (2cr) + 말하기와 토론 (3cr) = 5cr >= 4cr WITHOUT 대학 글쓰기 2 -> NOT .ok (.partial!)
+              const rowsWritePartial = [
+                { name: '대학 글쓰기 1', sbjt_cd: 'F11.101', credits: 2, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '말하기와 토론', sbjt_cd: 'F12.102', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                ...Array.from({ length: 12 }, (_, idx) => ({
+                  name: `일반교양${idx}`, sbjt_cd: `E11.10${idx}`, credits: 3, cls: ['학사', '교양'], dept: '학부대학',
+                })),
+              ];
+              const rWritePartial = _gradAuditBlock(socSpec, socSpec.tracks[0], rowsWritePartial, [], { type: 'main', major: '경제학부', year: '2024' }, 0, socGyo, ac, ce);
+              const writeCard = [...rWritePartial.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('사고와 표현'));
+              const gyoCard = [...rWritePartial.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('교양 학점'));
+
+              // 2) 인문대: 대학영어 1 alone (3cr) + 9cr 2nd lang (12cr total) -> foreign card NOT .ok (.partial, needs next tier)
+              const rowsHumEng1 = [
+                { name: '대학영어 1', sbjt_cd: 'F21.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '중급프랑스어 1', sbjt_cd: 'F22.201', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '초급독일어 1', sbjt_cd: 'F24.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '초급스페인어 1', sbjt_cd: 'F25.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+              ];
+              const rHumEng1 = _gradAuditBlock(humSpec, humSpec.tracks[0], rowsHumEng1, [], { type: 'main', major: '국어국문학과', year: '2026' }, 0, humGyo, ac, ce);
+              const humEng1Foreign = [...rHumEng1.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('외국어'));
+
+              // 3) 사회대(2024): 대학영어 1 (3cr) + 프랑스어 (3cr) = 6cr -> foreign card IS .ok (no 2-tier progression!)
+              const rowsSocForeignOk = [
+                { name: '대학영어 1', sbjt_cd: 'F21.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '초급프랑스어 1', sbjt_cd: 'F22.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+              ];
+              const rSocForeignOk = _gradAuditBlock(socSpec, socSpec.tracks[0], rowsSocForeignOk, [], { type: 'main', major: '경제학부', year: '2024' }, 0, socGyo, ac, ce);
+              const socForeignOkCard = [...rSocForeignOk.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('외국어'));
+
+              // 4) 생활대 2025 vs 2026: TEPS cutoff switches 800/452 (2025) -> 900/525 (2026)
+              const consSpec = await _loadGradSpec('consumer_2026.json');
+              const consGyo = await _loadGyo(consSpec.general);
+              const rCons25 = _gradAuditBlock(consSpec, consSpec.tracks[0], [], [], { type: 'main', major: '소비자학전공', year: '2025' }, 0, consGyo, ac, ce);
+              const rCons26 = _gradAuditBlock(consSpec, consSpec.tracks[0], [], [], { type: 'main', major: '소비자학전공', year: '2026' }, 0, consGyo, ac, ce);
+
+              // 5) 수의예과: 2 non-English foreign courses (6cr) -> .partial; English + 1 foreign -> .ok
+              const vetSpec = await _loadGradSpec('vet_2026.json');
+              const vetGyo = await _loadGyo(vetSpec.general);
+              const rVetNoEng = _gradAuditBlock(vetSpec, vetSpec.tracks[0], [
+                { name: '초급프랑스어 1', sbjt_cd: 'F22.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '초급독일어 1', sbjt_cd: 'F24.101', credits: 3, cls: ['학사', '교양'], dept: '학부대학' },
+              ], [], { type: 'main', major: '수의예과', year: '2026' }, 0, vetGyo, ac, ce);
+              const vetNoEngCard = [...rVetNoEng.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('외국어'));
+
+              // 6) 사범대 수학교육과: 대학 글쓰기 1 + 수학 논리 및 논술(M1867.000500) 대체 -> writing card IS .ok (2/2학점)
+              const mathEduSpec = await _loadGradSpec('mathedu2_2026.json');
+              const mathEduGyo = await _loadGyo(mathEduSpec.general);
+              const rMathEduSub = _gradAuditBlock(mathEduSpec, mathEduSpec.tracks[0], [
+                { name: '대학 글쓰기 1', sbjt_cd: 'F11.101', credits: 2, cls: ['학사', '교양'], dept: '학부대학' },
+                { name: '수학 논리 및 논술', sbjt_cd: 'M1867.000500', credits: 3, cls: ['학사', '전선'], dept: '수학교육과' },
+              ], [], { type: 'main', major: '수학교육과', year: '2026' }, 0, mathEduGyo, ac, ce);
+              const mathEduWriteCard = [...rMathEduSub.node.querySelectorAll('.grad-card')].find((n) => n.textContent.includes('글쓰기와 말하기'));
+
               return {
                 socHas4Areas: socText.includes('1/4영역'),
                 socSciMet: socText.includes('자연과 기술·생명과 환경') && socText.includes('3 / 3학점'),
@@ -237,10 +292,18 @@ class UIFiltersRedesignTests(WebTestCase):
                 socPeDual: socText.includes('입학기준: 선택교양 · 체육') && socText.includes('현행: 지성의 확장 · 예술과 체육(체육)'),
                 socCompDual: socText.includes('입학기준: 학문의 기초 · 컴퓨터와 정보 활용'),
                 socUnsetCount: unsetCount,
-                socNeedsNextEng: socText.includes('다음 단계(대학영어 2·고급영어) 1과목 추가 필요'),
+                socUsesTeps900: socText.includes('TEPS 900점(New 525점)') && !socText.includes('다음 단계(대학영어 2·고급영어)'),
                 humAdvEngOk: humText.includes('고급영어 배치 기준 충족'),
                 humJungOk: humText.includes('제2외국어 중급 이상 1/1과목'),
                 ieHasTalk: ieText.includes('말하기와 토론 (3학점)'),
+                writePartialNotOk: !!writeCard && !writeCard.classList.contains('ok') && writeCard.classList.contains('partial') && writeCard.textContent.includes('필수 과목 미충족 (1/2)'),
+                gyoPartialNotOk: !!gyoCard && !gyoCard.classList.contains('ok') && gyoCard.classList.contains('partial'),
+                humEng1NeedsNext: !!humEng1Foreign && !humEng1Foreign.classList.contains('ok') && humEng1Foreign.classList.contains('partial') && rHumEng1.node.textContent.includes('다음 단계(대학영어 2·고급영어)'),
+                socForeignEng1Ok: !!socForeignOkCard && socForeignOkCard.classList.contains('ok'),
+                cons25Cutoff800: rCons25.node.textContent.includes('TEPS 800점(New 452점)'),
+                cons26Cutoff900: rCons26.node.textContent.includes('TEPS 900점(New 525점)'),
+                vetNoEngPartial: !!vetNoEngCard && !vetNoEngCard.classList.contains('ok') && vetNoEngCard.classList.contains('partial'),
+                mathEduSubOk: !!mathEduWriteCard && mathEduWriteCard.classList.contains('ok') && rMathEduSub.node.textContent.includes('수학 논리 및 논술 대체'),
                 hstNums,
                 hstHasAll6Req: hstText.includes('전공필수 (2/6과목 · 18학점)')
                   && hstText.includes('과학기술의학 1') && hstText.includes('과학기술의학 2')
@@ -256,10 +319,18 @@ class UIFiltersRedesignTests(WebTestCase):
                 "socPeDual": True,
                 "socCompDual": True,
                 "socUnsetCount": 0,
-                "socNeedsNextEng": True,
+                "socUsesTeps900": True,
                 "humAdvEngOk": True,
                 "humJungOk": True,
                 "ieHasTalk": True,
+                "writePartialNotOk": True,
+                "gyoPartialNotOk": True,
+                "humEng1NeedsNext": True,
+                "socForeignEng1Ok": True,
+                "cons25Cutoff800": True,
+                "cons26Cutoff900": True,
+                "vetNoEngPartial": True,
+                "mathEduSubOk": True,
                 "hstNums": ["9 / 39학점", "2 / 6과목", "3 / 21학점"],
                 "hstHasAll6Req": True,
                 "hstFoldHasPhysio": True,
